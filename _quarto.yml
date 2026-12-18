@@ -51,12 +51,10 @@ format:
     theme:
       - styles/theme.scss
     css: styles/custom.css
+    embed-resources: false
     include-in-header:
       - text: <script src="styles/theme-switcher.js"></script>
     toc: true
     toc-depth: 3
     code-fold: false
     code-tools: false
-
-filters:
-  - shinylive

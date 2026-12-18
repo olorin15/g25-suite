@@ -23,7 +23,7 @@ Use **XGBoost** gradient boosting to predict ancestral components of your target
 **Important:** XGBoost training can be computationally intensive. For large datasets (>1000 samples), training may take 30-60 seconds in the browser.
 :::
 
-```{shinylive-r}
+```{.shinylive-r}
 #| standalone: true
 #| viewerHeight: 900
 

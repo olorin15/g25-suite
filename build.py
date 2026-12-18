@@ -45,7 +45,7 @@ filters:
 {note}
 :::
 
-```{{shinylive-r}}
+```{{.shinylive-r}}
 #| standalone: true
 #| viewerHeight: 900
 

@@ -23,7 +23,7 @@ Explore your G25 coordinates using **Principal Component Analysis (PCA)** and **
 **First time here?** [Read the Getting Started guide](../about.qmd) to learn how to obtain your G25 coordinates.
 :::
 
-```{shinylive-r}
+```{.shinylive-r}
 #| standalone: true
 #| viewerHeight: 900
 

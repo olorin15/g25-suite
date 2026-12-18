@@ -22,7 +22,7 @@ Build an interactive **network graph** from k-nearest neighbors in your G25 data
 **Powered by:** `dbscan` (kNN), `igraph` (graph construction), and `plotly` (interactive visualization).
 :::
 
-```{shinylive-r}
+```{.shinylive-r}
 #| standalone: true
 #| viewerHeight: 900
 

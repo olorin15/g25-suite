@@ -22,7 +22,7 @@ Apply **hierarchical clustering** to your G25 data and visualize the results as 
 **Note:** This app uses the `cluster` package for robust hierarchical clustering.
 :::
 
-```{shinylive-r}
+```{.shinylive-r}
 #| standalone: true
 #| viewerHeight: 900
 
