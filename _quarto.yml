@@ -53,7 +53,52 @@ format:
     css: styles/custom.css
     embed-resources: false
     include-in-header:
-      - text: <script src="styles/theme-switcher.js"></script>
+      - text: |
+          <script>
+          // G25 Suite - Theme Switcher (inlined to avoid path issues on subpages)
+          (function() {
+            'use strict';
+          const THEMES = ['kanagawa', 'nord', 'one', 'atom', 'material'];
+          const STORAGE_KEY = 'g25-theme';
+          function getStoredTheme() {
+            try { return localStorage.getItem(STORAGE_KEY) || 'kanagawa'; } catch (e) { return 'kanagawa'; }
+          }
+          function setStoredTheme(theme) {
+            try { localStorage.setItem(STORAGE_KEY, theme); } catch (e) {}
+          }
+          function applyTheme(theme) {
+            THEMES.forEach(t => document.body.classList.remove('theme-' + t));
+            document.body.classList.add('theme-' + theme);
+            setStoredTheme(theme);
+          }
+          function createThemeSwitcher() {
+            if (document.getElementById('g25-theme-switcher')) return;
+            const currentTheme = getStoredTheme();
+            const switcher = document.createElement('div');
+            switcher.id = 'g25-theme-switcher';
+            switcher.className = 'theme-switcher';
+            switcher.innerHTML =
+              '<label for="theme-select">Theme:</label>' +
+              '<select id="theme-select">' +
+              '<option value="kanagawa"' + (currentTheme === 'kanagawa' ? ' selected' : '') + '>Kanagawa</option>' +
+              '<option value="nord"' + (currentTheme === 'nord' ? ' selected' : '') + '>Nord</option>' +
+              '<option value="one"' + (currentTheme === 'one' ? ' selected' : '') + '>One Dark</option>' +
+              '<option value="atom"' + (currentTheme === 'atom' ? ' selected' : '') + '>Atom One</option>' +
+              '<option value="material"' + (currentTheme === 'material' ? ' selected' : '') + '>Material</option>' +
+              '</select>';
+            document.body.appendChild(switcher);
+            applyTheme(currentTheme);
+            document.getElementById('theme-select').addEventListener('change', function(e) {
+              applyTheme(e.target.value);
+            });
+          }
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', createThemeSwitcher);
+          } else {
+            createThemeSwitcher();
+          }
+          })();
+          </script>
     toc: true
     toc-depth: 3
     code-fold: false
