@@ -1,6 +1,8 @@
 ---
 title: "G25 Predict"
 subtitle: "XGBoost Classification"
+page-layout: full
+sidebar: false
 filters:
   - shinylive
 ---
@@ -25,7 +27,7 @@ Use **XGBoost** gradient boosting to predict ancestral components of your target
 
 ```{.shinylive-r}
 #| standalone: true
-#| viewerHeight: 900
+#| viewerHeight: 1200
 
 g25_themes <- list(
   kanagawa = list(

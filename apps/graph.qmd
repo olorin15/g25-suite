@@ -1,6 +1,8 @@
 ---
 title: "G25 Graph"
 subtitle: "kNN Network Analysis"
+page-layout: full
+sidebar: false
 filters:
   - shinylive
 ---
@@ -24,7 +26,7 @@ Build an interactive **network graph** from k-nearest neighbors in your G25 data
 
 ```{.shinylive-r}
 #| standalone: true
-#| viewerHeight: 900
+#| viewerHeight: 1200
 
 g25_themes <- list(
   kanagawa = list(

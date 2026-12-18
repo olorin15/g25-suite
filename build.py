@@ -27,6 +27,8 @@ APPS = [
 QMD_TEMPLATE = '''---
 title: "{title}"
 subtitle: "{subtitle}"
+page-layout: full
+sidebar: false
 filters:
   - shinylive
 ---
@@ -47,7 +49,7 @@ filters:
 
 ```{{.shinylive-r}}
 #| standalone: true
-#| viewerHeight: 900
+#| viewerHeight: 1200
 
 {utils_code}
 

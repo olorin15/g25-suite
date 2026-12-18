@@ -1,6 +1,8 @@
 ---
 title: "G25 Explore"
 subtitle: "PCA and k-Nearest Neighbors"
+page-layout: full
+sidebar: false
 filters:
   - shinylive
 ---
@@ -25,7 +27,7 @@ Explore your G25 coordinates using **Principal Component Analysis (PCA)** and **
 
 ```{.shinylive-r}
 #| standalone: true
-#| viewerHeight: 900
+#| viewerHeight: 1200
 
 g25_themes <- list(
   kanagawa = list(

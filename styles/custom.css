@@ -211,3 +211,45 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Full-width layout for app pages (page-layout: full) */
+/* Override Quarto's default grid constraints */
+.page-layout-full .page-columns {
+  display: block !important;
+}
+
+.page-layout-full .content,
+.page-layout-full main.content,
+.page-layout-full .column-body {
+  max-width: 100% !important;
+  width: 100% !important;
+  grid-column: 1 / -1 !important;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+}
+
+/* Ensure the quarto container itself doesn't constrain width */
+.page-layout-full.quarto-container {
+  max-width: 100% !important;
+}
+
+/* Ensure shinylive containers expand fully */
+.shinylive-container,
+.shinylive-viewer,
+div[class*="shinylive"] {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Make the app header span full width too */
+.page-layout-full .app-header {
+  max-width: 100%;
+}
+
+/* Also target the grid column directly */
+.page-layout-full .column-page,
+.page-layout-full .column-body,
+.page-layout-full .column-screen {
+  max-width: 100% !important;
+  width: 100% !important;
+}
