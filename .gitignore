@@ -26,3 +26,7 @@ jupyterlab.log
 
 /.quarto/
 **/*.quarto_ipynb
+
+# Stray HTML files in repo root (Quarto sometimes creates these)
+/* 2.html
+/*.html
