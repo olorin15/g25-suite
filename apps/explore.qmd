@@ -27,7 +27,6 @@ Explore your G25 coordinates using **Principal Component Analysis (PCA)** and **
 #| standalone: true
 #| viewerHeight: 900
 
-## file: g25_utils.R
 g25_themes <- list(
   kanagawa = list(
     name = "Kanagawa",
@@ -741,7 +740,6 @@ g25_file_input <- function(input_id, label) {
 }
 
 
-## file: app.R
 # G25 Explore App - PCA + kNN
 # This file is included via ## file: app.R in explore.qmd
 

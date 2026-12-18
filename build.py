@@ -49,10 +49,8 @@ filters:
 #| standalone: true
 #| viewerHeight: 900
 
-## file: g25_utils.R
 {utils_code}
 
-## file: app.R
 {app_code}
 ```
 

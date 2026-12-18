@@ -26,7 +26,6 @@ Build an interactive **network graph** from k-nearest neighbors in your G25 data
 #| standalone: true
 #| viewerHeight: 900
 
-## file: g25_utils.R
 g25_themes <- list(
   kanagawa = list(
     name = "Kanagawa",
@@ -740,7 +739,6 @@ g25_file_input <- function(input_id, label) {
 }
 
 
-## file: app.R
 # G25 Graph App - kNN Network
 # This file is included via ## file: app.R in graph.qmd
 
