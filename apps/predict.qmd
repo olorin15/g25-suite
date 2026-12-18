@@ -1,0 +1,1067 @@
+---
+title: "G25 Predict"
+subtitle: "XGBoost Classification"
+filters:
+  - shinylive
+---
+
+::: {.app-header}
+# 🎯 G25 Predict
+
+Use **XGBoost** gradient boosting to predict ancestral components of your target samples. Train a model on labeled reference populations, then classify your unknown samples.
+:::
+
+## How to use
+
+1. **Upload training data** — Labeled G25 dataset (sample names include population labels)
+2. **Upload target samples** — Your unlabeled G25 coordinates to predict
+3. **Configure model** — Adjust XGBoost hyperparameters
+4. **Train & Predict** — Run the model and view probability estimates
+5. **Export** — Download results as PNG or CSV
+
+::: {.note-box .info}
+**Important:** XGBoost training can be computationally intensive. For large datasets (>1000 samples), training may take 30-60 seconds in the browser.
+:::
+
+```{shinylive-r}
+#| standalone: true
+#| viewerHeight: 900
+
+## file: g25_utils.R
+g25_themes <- list(
+  kanagawa = list(
+    name = "Kanagawa",
+    bg = "#1f1f28",
+    bg_alt = "#2a2a37",
+    fg = "#dcd7ba",
+    colors = c("#e46876", "#ffa066", "#e6c384", "#98bb6c",
+               "#7e9cd8", "#7fb4ca", "#957fb8", "#d27e99")
+  ),
+  nord = list(
+    name = "Nord",
+    bg = "#2e3440",
+    bg_alt = "#3b4252",
+    fg = "#eceff4",
+    colors = c("#bf616a", "#d08770", "#ebcb8b", "#a3be8c",
+               "#88c0d0", "#81a1c1", "#b48ead", "#8fbcbb")
+  ),
+  one = list(
+    name = "One Dark",
+    bg = "#282c34",
+    bg_alt = "#21252b",
+    fg = "#abb2bf",
+    colors = c("#e06c75", "#d19a66", "#e5c07b", "#98c379",
+               "#56b6c2", "#61afef", "#c678dd", "#be5046")
+  ),
+  atom = list(
+    name = "Atom One",
+    bg = "#282c34",
+    bg_alt = "#21252b",
+    fg = "#abb2bf",
+    colors = c("#e06c75", "#d19a66", "#e5c07b", "#98c379",
+               "#56b6c2", "#61afef", "#c678dd", "#be5046")
+  ),
+  material = list(
+    name = "Material",
+    bg = "#263238",
+    bg_alt = "#1c2529",
+    fg = "#eeffff",
+    colors = c("#f07178", "#f78c6c", "#ffcb6b", "#c3e88d",
+               "#89ddff", "#82aaff", "#c792ea", "#ff5370")
+  )
+)
+
+#' Get a theme by name
+#' @param theme_name One of: kanagawa, nord, one, atom, material
+#' @return List with bg, bg_alt, fg, colors
+g25_get_theme <- function(theme_name = "kanagawa") {
+  theme_name <- tolower(theme_name)
+  if (!theme_name %in% names(g25_themes)) {
+    theme_name <- "kanagawa"
+  }
+  g25_themes[[theme_name]]
+}
+
+#' Get plotly layout with theme applied
+#' @param theme_name Theme name
+#' @param title Plot title
+#' @return Plotly layout list
+g25_plotly_layout <- function(theme_name = "kanagawa", title = "") {
+  th <- g25_get_theme(theme_name)
+  list(
+    paper_bgcolor = th$bg,
+    plot_bgcolor = th$bg,
+    font = list(color = th$fg, family = "system-ui, sans-serif"),
+    title = list(text = title, font = list(color = th$fg, size = 18)),
+    xaxis = list(
+      gridcolor = th$bg_alt,
+      zerolinecolor = th$bg_alt,
+      tickfont = list(color = th$fg)
+    ),
+    yaxis = list(
+      gridcolor = th$bg_alt,
+      zerolinecolor = th$bg_alt,
+      tickfont = list(color = th$fg)
+    ),
+    legend = list(
+      font = list(color = th$fg),
+      bgcolor = "rgba(0,0,0,0)"
+    ),
+    margin = list(l = 60, r = 30, t = 60, b = 50)
+  )
+}
+
+#' Get color vector for a theme, extended to n colors
+#' @param theme_name Theme name
+#' @param n Number of colors needed
+#' @return Character vector of hex colors
+g25_get_colors <- function(theme_name = "kanagawa", n = 8) {
+  th <- g25_get_theme(theme_name)
+  base_colors <- th$colors
+  if (n <= length(base_colors)) {
+    return(base_colors[1:n])
+  }
+  # Interpolate to get more colors
+  grDevices::colorRampPalette(base_colors)(n)
+}
+
+# ============================================================================
+# DATA PARSING UTILITIES
+# ============================================================================
+
+#' Parse a G25 data file (CSV or TXT)
+#' Handles both comma-separated and whitespace-separated formats
+#' Expected format: sample_id, PC1..PC25 (or V2..V26)
+#' @param filepath Path to the file
+#' @return data.frame with sample column and 25 numeric PC columns
+ g25_parse_file <- function(filepath) {
+  # Try to detect separator from first line
+  first_line <- readLines(filepath, n = 1, warn = FALSE)
+  
+  if (grepl(",", first_line)) {
+    sep <- ","
+  } else if (grepl("\\t", first_line)) {
+    sep <- "\t"
+  } else {
+    sep <- " "
+  }
+  
+  # Read the data
+  df <- tryCatch(
+    read.delim(filepath, sep = sep, header = TRUE, stringsAsFactors = FALSE,
+               check.names = FALSE, fill = TRUE),
+    error = function(e) {
+      # Try without header
+      read.delim(filepath, sep = sep, header = FALSE, stringsAsFactors = FALSE,
+                 check.names = FALSE, fill = TRUE)
+    }
+  )
+  
+  # Standardize column names
+  ncols <- ncol(df)
+  if (ncols == 26) {
+    # Has header: sample + 25 PCs
+    colnames(df)[1] <- "sample"
+    colnames(df)[2:26] <- paste0("PC", 1:25)
+  } else if (ncols == 25) {
+    # No sample column, just 25 PCs - generate sample names
+    df <- cbind(sample = paste0("Sample_", seq_len(nrow(df))), df)
+    colnames(df)[2:26] <- paste0("PC", 1:25)
+  } else if (ncols > 26) {
+    # Extra columns - take first 26
+    df <- df[, 1:26]
+    colnames(df)[1] <- "sample"
+    colnames(df)[2:26] <- paste0("PC", 1:25)
+  }
+  
+  # Convert PC columns to numeric
+  for (i in 2:26) {
+    df[[i]] <- as.numeric(df[[i]])
+  }
+  
+  # Remove rows with NA in PC columns
+  df <- df[complete.cases(df[, 2:26]), ]
+  
+  df
+}
+
+#' Extract population/region from sample name
+#' Handles formats like "Russian_Smolensk:RUS_Smol304" or "Abazin:KCHE-1032"
+#' @param sample_names Character vector of sample names
+#' @return Character vector of extracted group names
+g25_extract_group <- function(sample_names) {
+  # Try pattern: text before colon
+  group <- sub(":.*$", "", sample_names)
+  
+  # If no colon, try text before first underscore
+  no_colon <- !grepl(":", sample_names)
+  if (any(no_colon)) {
+    group[no_colon] <- sub("_.*$", "", sample_names[no_colon])
+  }
+  
+  # If still no underscore, use the whole name
+  no_underscore <- !grepl("[_:]", sample_names)
+  if (any(no_underscore)) {
+    group[no_underscore] <- sample_names[no_underscore]
+  }
+  
+  group
+}
+
+#' Extract region/location from sample name (first part before underscore)
+#' @param sample_names Character vector of sample names
+#' @return Character vector of region names
+g25_extract_region <- function(sample_names) {
+  region <- sub("_.*$", "", sample_names)
+  region <- sub(":.*$", "", region)
+  region
+}
+
+#' Validate G25 data frame
+#' @param df Data frame to validate
+#' @return List with valid (logical) and message (character)
+g25_validate <- function(df) {
+  if (is.null(df) || nrow(df) == 0) {
+    return(list(valid = FALSE, message = "No data loaded"))
+  }
+  if (!"sample" %in% colnames(df)) {
+    return(list(valid = FALSE, message = "Missing 'sample' column"))
+  }
+  pc_cols <- paste0("PC", 1:25)
+  missing_cols <- setdiff(pc_cols, colnames(df))
+  if (length(missing_cols) > 0) {
+    return(list(valid = FALSE,
+                message = paste("Missing PC columns:", paste(missing_cols, collapse = ", "))))
+  }
+  if (nrow(df) < 3) {
+    return(list(valid = FALSE, message = "Need at least 3 samples"))
+  }
+  list(valid = TRUE, message = paste(nrow(df), "samples loaded"))
+}
+
+#' Get numeric matrix from G25 data frame (PCs only)
+#' @param df G25 data frame
+#' @return Numeric matrix with rownames set to sample names
+g25_to_matrix <- function(df) {
+  mat <- as.matrix(df[, paste0("PC", 1:25)])
+  rownames(mat) <- df$sample
+  mat
+}
+
+# ============================================================================
+# PLOTTING HELPERS
+# ============================================================================
+
+#' Create an interactive PCA scatter plot with plotly
+#' @param pca_result Result from prcomp()
+#' @param df Original data frame (for labels/groups)
+#' @param pc_x PC for x-axis (default 1)
+#' @param pc_y PC for y-axis (default 2)
+#' @param theme_name Color theme name
+#' @param color_by Column name to color by (default: extracted group)
+#' @param show_labels Show text labels
+#' @return Plotly object
+g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
+                          theme_name = "kanagawa",
+                          color_by = NULL, show_labels = FALSE) {
+  th <- g25_get_theme(theme_name)
+  
+  # Get PCA coordinates
+  coords <- as.data.frame(pca_result$x[, c(pc_x, pc_y)])
+  colnames(coords) <- c("x", "y")
+  coords$sample <- rownames(coords)
+  
+  # Variance explained
+  var_explained <- summary(pca_result)$importance[2, c(pc_x, pc_y)] * 100
+  
+  # Add group coloring
+  if (is.null(color_by)) {
+    coords$group <- g25_extract_group(coords$sample)
+  } else if (color_by %in% colnames(df)) {
+    coords$group <- df[[color_by]][match(coords$sample, df$sample)]
+  } else {
+    coords$group <- g25_extract_group(coords$sample)
+  }
+  
+  # Get colors
+  groups <- unique(coords$group)
+  n_groups <- length(groups)
+  colors <- g25_get_colors(theme_name, n_groups)
+  
+  # Build plot
+  p <- plotly::plot_ly()
+  
+  for (i in seq_along(groups)) {
+    grp_data <- coords[coords$group == groups[i], ]
+    p <- p %>% plotly::add_markers(
+      data = grp_data,
+      x = ~x, y = ~y,
+      name = groups[i],
+      text = ~sample,
+      hovertemplate = paste0("<b>%{text}</b><br>",
+                             "PC", pc_x, ": %{x:.4f}<br>",
+                             "PC", pc_y, ": %{y:.4f}<extra></extra>"),
+      marker = list(
+        color = colors[i],
+        size = 8,
+        opacity = 0.7,
+        line = list(color = th$bg, width = 1)
+      )
+    )
+  }
+  
+  # Add labels if requested
+  if (show_labels) {
+    p <- p %>% plotly::add_text(
+      data = coords,
+      x = ~x, y = ~y,
+      text = ~sample,
+      textposition = "top center",
+      textfont = list(color = th$fg, size = 10),
+      showlegend = FALSE,
+      hoverinfo = "skip"
+    )
+  }
+  
+  # Layout
+  p %>% plotly::layout(
+    title = list(text = "PCA of G25 Coordinates",
+                 font = list(color = th$fg, size = 18)),
+    xaxis = list(
+      title = list(text = sprintf("PC%d (%.1f%%)", pc_x, var_explained[1]),
+                   font = list(color = th$fg)),
+      gridcolor = th$bg_alt,
+      zerolinecolor = th$bg_alt,
+      tickfont = list(color = th$fg)
+    ),
+    yaxis = list(
+      title = list(text = sprintf("PC%d (%.1f%%)", pc_y, var_explained[2]),
+                   font = list(color = th$fg)),
+      gridcolor = th$bg_alt,
+      zerolinecolor = th$bg_alt,
+      tickfont = list(color = th$fg)
+    ),
+    paper_bgcolor = th$bg,
+    plot_bgcolor = th$bg,
+    font = list(color = th$fg),
+    legend = list(
+      font = list(color = th$fg, size = 11),
+      bgcolor = "rgba(0,0,0,0)",
+      orientation = "h",
+      y = -0.15
+    ),
+    margin = list(l = 60, r = 30, t = 60, b = 80),
+    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+  ) %>%
+    plotly::config(
+      displayModeBar = TRUE,
+      modeBarButtonsToRemove = c("lasso2d", "select2d"),
+      toImageButtonOptions = list(
+        format = "png",
+        filename = "g25_pca",
+        width = 1200,
+        height = 800
+      )
+    )
+}
+
+#' Create an interactive bar chart for kNN results
+#' @param knn_result Data frame with columns: target, neighbor, distance
+#' @param target_sample Name of the target sample
+#' @param theme_name Color theme name
+#' @param top_n Number of neighbors to show
+#' @return Plotly object
+g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top_n = 15) {
+  th <- g25_get_theme(theme_name)
+  
+  # Filter and sort
+  plot_data <- knn_result[knn_result$target == target_sample, ]
+  plot_data <- plot_data[order(plot_data$distance), ]
+  plot_data <- head(plot_data, top_n)
+  
+  # Reverse for horizontal bar chart (closest at top)
+  plot_data <- plot_data[nrow(plot_data):1, ]
+  
+  colors <- g25_get_colors(theme_name, nrow(plot_data))
+  
+  plotly::plot_ly(
+    data = plot_data,
+    x = ~distance,
+    y = ~reorder(neighbor, distance),
+    type = "bar",
+    orientation = "h",
+    marker = list(
+      color = colors,
+      line = list(color = th$bg, width = 1)
+    ),
+    text = ~sprintf("%.4f", distance),
+    textposition = "outside",
+    textfont = list(color = th$fg),
+    hovertemplate = paste0("<b>%{y}</b><br>Distance: %{x:.4f}<extra></extra>")
+  ) %>%
+    plotly::layout(
+      title = list(text = sprintf("Nearest Neighbors of %s", target_sample),
+                   font = list(color = th$fg, size = 16)),
+      xaxis = list(
+        title = list(text = "Euclidean Distance", font = list(color = th$fg)),
+        gridcolor = th$bg_alt,
+        tickfont = list(color = th$fg)
+      ),
+      yaxis = list(
+        title = "",
+        tickfont = list(color = th$fg, size = 11)
+      ),
+      paper_bgcolor = th$bg,
+      plot_bgcolor = th$bg,
+      font = list(color = th$fg),
+      showlegend = FALSE,
+      margin = list(l = 200, r = 50, t = 60, b = 50)
+    ) %>%
+    plotly::config(
+      displayModeBar = TRUE,
+      toImageButtonOptions = list(
+        format = "png",
+        filename = paste0("g25_knn_", gsub("[^a-zA-Z0-9]", "_", target_sample)),
+        width = 1000,
+        height = 600
+      )
+    )
+}
+
+#' Create an interactive dendrogram from hierarchical clustering
+#' @param hc_result Result from hclust() or cluster::agnes()
+#' @param df Original data frame
+#' @param theme_name Color theme name
+#' @param k Number of clusters to highlight (0 = no highlighting)
+#' @return Plotly object
+g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0) {
+  th <- g25_get_theme(theme_name)
+  
+  # Convert hclust to dendrogram
+  dend <- as.dendrogram(hc_result)
+  
+  # Get dendrogram data for plotly
+  dend_data <- ggdendro::dendro_data(dend, type = "rectangle")
+  
+  # Segment data for lines
+  segments <- ggdendro::segment(dend_data)
+  
+  # Label data
+  labels <- ggdendro::label(dend_data)
+  
+  # If k > 0, cut tree and color clusters
+  if (k > 0 && k < nrow(df)) {
+    clusters <- cutree(hc_result, k = k)
+    labels$cluster <- as.factor(clusters[labels$label])
+    colors <- g25_get_colors(theme_name, k)
+  } else {
+    labels$cluster <- 1
+    colors <- th$colors[1]
+  }
+  
+  # Build plotly dendrogram
+  p <- plotly::plot_ly()
+  
+  # Add segments
+  for (i in seq_len(nrow(segments))) {
+    p <- p %>% plotly::add_lines(
+      x = c(segments$x[i], segments$xend[i]),
+      y = c(segments$y[i], segments$yend[i]),
+      line = list(color = th$fg, width = 1.5),
+      showlegend = FALSE,
+      hoverinfo = "skip"
+    )
+  }
+  
+  # Add labels as markers
+  p <- p %>% plotly::add_markers(
+    data = labels,
+    x = ~x, y = ~y,
+    text = ~label,
+    hovertemplate = "<b>%{text}</b><extra></extra>",
+    marker = list(
+      color = if (k > 0) colors[as.numeric(labels$cluster)] else th$colors[1],
+      size = 6
+    ),
+    showlegend = FALSE
+  )
+  
+  # Add text labels
+  p <- p %>% plotly::add_text(
+    data = labels,
+    x = ~x, y = ~y,
+    text = ~label,
+    textposition = "bottom center",
+    textfont = list(color = th$fg, size = 9),
+    showlegend = FALSE,
+    hoverinfo = "skip"
+  )
+  
+  p %>% plotly::layout(
+    title = list(text = "Hierarchical Clustering Dendrogram",
+                 font = list(color = th$fg, size = 18)),
+    xaxis = list(
+      title = "",
+      showticklabels = FALSE,
+      showgrid = FALSE,
+      zeroline = FALSE
+    ),
+    yaxis = list(
+      title = list(text = "Height (Distance)", font = list(color = th$fg)),
+      gridcolor = th$bg_alt,
+      tickfont = list(color = th$fg)
+    ),
+    paper_bgcolor = th$bg,
+    plot_bgcolor = th$bg,
+    font = list(color = th$fg),
+    showlegend = FALSE,
+    margin = list(l = 60, r = 30, t = 60, b = 150),
+    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+  ) %>%
+    plotly::config(
+      displayModeBar = TRUE,
+      toImageButtonOptions = list(
+        format = "png",
+        filename = "g25_dendrogram",
+        width = 1400,
+        height = 800
+      )
+    )
+}
+
+#' Create an interactive network graph from kNN edges
+#' @param edges Data frame with columns: from, to, distance
+#' @param nodes Data frame with column: id (node names)
+#' @param theme_name Color theme name
+#' @param layout Layout algorithm: "stress", "fr", "kk", "circle"
+#' @return Plotly object
+g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
+                              layout = "stress") {
+  th <- g25_get_theme(theme_name)
+  
+  # Build igraph object
+  g <- igraph::graph_from_data_frame(edges, directed = FALSE, vertices = nodes)
+  
+  # Compute layout
+  set.seed(42)
+  if (layout == "stress") {
+    coords <- igraph::layout_with_stress(g)
+  } else if (layout == "fr") {
+    coords <- igraph::layout_with_fr(g)
+  } else if (layout == "kk") {
+    coords <- igraph::layout_with_kk(g)
+  } else {
+    coords <- igraph::layout_in_circle(g)
+  }
+  
+  # Node data
+  node_df <- data.frame(
+    id = igraph::V(g)$name,
+    x = coords[, 1],
+    y = coords[, 2]
+  )
+  node_df$group <- g25_extract_group(node_df$id)
+  
+  # Edge data
+  edge_list <- igraph::as_edgelist(g)
+  edge_df <- data.frame(
+    x0 = coords[match(edge_list[, 1], igraph::V(g)$name), 1],
+    y0 = coords[match(edge_list[, 1], igraph::V(g)$name), 2],
+    x1 = coords[match(edge_list[, 2], igraph::V(g)$name), 1],
+    y1 = coords[match(edge_list[, 2], igraph::V(g)$name), 2],
+    distance = edges$distance[match(
+      paste(edge_list[, 1], edge_list[, 2]),
+      paste(edges$from, edges$to)
+    )]
+  )
+  
+  # Colors for nodes
+  groups <- unique(node_df$group)
+  n_groups <- length(groups)
+  colors <- g25_get_colors(theme_name, n_groups)
+  node_df$color <- colors[match(node_df$group, groups)]
+  
+  # Build plot
+  p <- plotly::plot_ly()
+  
+  # Add edges
+  for (i in seq_len(nrow(edge_df))) {
+    p <- p %>% plotly::add_lines(
+      x = c(edge_df$x0[i], edge_df$x1[i], NA),
+      y = c(edge_df$y0[i], edge_df$y1[i], NA),
+      line = list(
+        color = th$bg_alt,
+        width = max(0.5, 3 - edge_df$distance[i] * 2)
+      ),
+      showlegend = FALSE,
+      hoverinfo = "skip"
+    )
+  }
+  
+  # Add nodes
+  for (grp in groups) {
+    grp_nodes <- node_df[node_df$group == grp, ]
+    p <- p %>% plotly::add_markers(
+      data = grp_nodes,
+      x = ~x, y = ~y,
+      name = grp,
+      text = ~id,
+      hovertemplate = "<b>%{text}</b><extra></extra>",
+      marker = list(
+        color = grp_nodes$color[1],
+        size = 10,
+        line = list(color = th$bg, width = 2)
+      )
+    )
+  }
+  
+  p %>% plotly::layout(
+    title = list(text = "kNN Network Graph",
+                 font = list(color = th$fg, size = 18)),
+    xaxis = list(showgrid = FALSE, zeroline = FALSE, showticklabels = FALSE),
+    yaxis = list(showgrid = FALSE, zeroline = FALSE, showticklabels = FALSE),
+    paper_bgcolor = th$bg,
+    plot_bgcolor = th$bg,
+    font = list(color = th$fg),
+    legend = list(
+      font = list(color = th$fg, size = 11),
+      bgcolor = "rgba(0,0,0,0)"
+    ),
+    margin = list(l = 20, r = 20, t = 60, b = 20),
+    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+  ) %>%
+    plotly::config(
+      displayModeBar = TRUE,
+      toImageButtonOptions = list(
+        format = "png",
+        filename = "g25_network",
+        width = 1200,
+        height = 1200
+      )
+    )
+}
+
+#' Create an interactive bar chart for XGBoost predictions
+#' @param predictions Data frame with columns: sample, class, probability
+#' @param sample_name Name of the sample to plot
+#' @param theme_name Color theme name
+#' @param top_n Number of top classes to show
+#' @return Plotly object
+g25_plot_predictions <- function(predictions, sample_name,
+                                  theme_name = "kanagawa", top_n = 10) {
+  th <- g25_get_theme(theme_name)
+  
+  # Filter and sort
+  plot_data <- predictions[predictions$sample == sample_name, ]
+  plot_data <- plot_data[order(-plot_data$probability), ]
+  plot_data <- head(plot_data, top_n)
+  plot_data <- plot_data[nrow(plot_data):1, ]
+  
+  colors <- g25_get_colors(theme_name, nrow(plot_data))
+  
+  plotly::plot_ly(
+    data = plot_data,
+    x = ~probability,
+    y = ~reorder(class, probability),
+    type = "bar",
+    orientation = "h",
+    marker = list(
+      color = colors,
+      line = list(color = th$bg, width = 1)
+    ),
+    text = ~sprintf("%.1f%%", probability * 100),
+    textposition = "outside",
+    textfont = list(color = th$fg),
+    hovertemplate = paste0("<b>%{y}</b><br>Probability: %{x:.1%}<extra></extra>")
+  ) %>%
+    plotly::layout(
+      title = list(text = sprintf("Ancestry Prediction: %s", sample_name),
+                   font = list(color = th$fg, size = 16)),
+      xaxis = list(
+        title = list(text = "Probability", font = list(color = th$fg)),
+        gridcolor = th$bg_alt,
+        tickfont = list(color = th$fg),
+        tickformat = ".0%"
+      ),
+      yaxis = list(
+        title = "",
+        tickfont = list(color = th$fg, size = 11)
+      ),
+      paper_bgcolor = th$bg,
+      plot_bgcolor = th$bg,
+      font = list(color = th$fg),
+      showlegend = FALSE,
+      margin = list(l = 200, r = 50, t = 60, b = 50)
+    ) %>%
+    plotly::config(
+      displayModeBar = TRUE,
+      toImageButtonOptions = list(
+        format = "png",
+        filename = paste0("g25_predict_", gsub("[^a-zA-Z0-9]", "_", sample_name)),
+        width = 1000,
+        height = 600
+      )
+    )
+}
+
+# ============================================================================
+# SHINY UI HELPERS
+# ============================================================================
+
+#' Create a theme selector input for Shiny
+#' @param input_id Input ID
+#' @param label Label text
+#' @return Shiny selectInput
+g25_theme_selector <- function(input_id = "theme", label = "Color Theme") {
+  shiny::selectInput(
+    input_id,
+    label,
+    choices = c(
+      "Kanagawa" = "kanagawa",
+      "Nord" = "nord",
+      "One Dark" = "one",
+      "Atom One" = "atom",
+      "Material" = "material"
+    ),
+    selected = "kanagawa"
+  )
+}
+
+#' Create a file input for G25 data upload
+#' @param input_id Input ID
+#' @param label Label text
+#' @return Shiny fileInput
+g25_file_input <- function(input_id, label) {
+  shiny::fileInput(
+    input_id,
+    label,
+    accept = c(".csv", ".txt", ".tsv"),
+    placeholder = "Upload G25 coordinates file (CSV or TXT)"
+  )
+}
+
+
+## file: app.R
+# G25 Predict App - XGBoost Classification
+# This file is included via ## file: app.R in predict.qmd
+
+library(shiny)
+library(bslib)
+library(plotly)
+library(xgboost)
+
+ui <- page_fillable(
+  theme = bs_theme(
+    version = 5,
+    bg = "#1f1f28",
+    fg = "#dcd7ba",
+    primary = "#7e9cd8",
+    secondary = "#957fb8",
+    success = "#98bb6c",
+    info = "#7fb4ca",
+    warning = "#e6c384",
+    danger = "#e46876"
+  ),
+  
+  layout_sidebar(
+    sidebar = sidebar(
+      title = "Settings",
+      width = 320,
+      
+      h5("Data Upload"),
+      fileInput("train_file", 
+                "Training Data (labeled)",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload labeled reference G25 file"),
+      fileInput("target_file", 
+                "Target Samples (to predict)",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload your G25 file"),
+      
+      hr(),
+      h5("Label Extraction"),
+      selectInput("label_pattern", "Extract labels from sample names:",
+                  choices = c("Text before colon (Russian:Sample1)" = "colon",
+                              "Text before underscore (Russian_Sample1)" = "underscore",
+                              "First word (Russian Sample1)" = "word"),
+                  selected = "colon"),
+      
+      hr(),
+      h5("XGBoost Parameters"),
+      sliderInput("nrounds", "Boosting Rounds",
+                  min = 10, max = 200, value = 50),
+      sliderInput("max_depth", "Tree Depth",
+                  min = 2, max = 10, value = 5),
+      sliderInput("eta", "Learning Rate (eta)",
+                  min = 0.01, max = 0.5, value = 0.1, step = 0.01),
+      sliderInput("subsample", "Subsample Ratio",
+                  min = 0.3, max = 1.0, value = 0.7, step = 0.1),
+      
+      hr(),
+      actionButton("train_btn", "Train & Predict", 
+                   class = "btn-primary w-100",
+                   icon = icon("play")),
+      
+      hr(),
+      h5("Appearance"),
+      selectInput("theme", "Color Theme",
+                  choices = c("Kanagawa" = "kanagawa",
+                              "Nord" = "nord",
+                              "One Dark" = "one",
+                              "Atom One" = "atom",
+                              "Material" = "material"),
+                  selected = "kanagawa")
+    ),
+    
+    div(
+      class = "p-3",
+      uiOutput("status"),
+      uiOutput("main_output")
+    )
+  )
+)
+
+server <- function(input, output, session) {
+  
+  train_data <- reactive({
+    req(input$train_file)
+    tryCatch({
+      df <- g25_parse_file(input$train_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      
+      # Extract labels
+      if (input$label_pattern == "colon") {
+        df$label <- sub(":.*$", "", df$sample)
+      } else if (input$label_pattern == "underscore") {
+        df$label <- sub("_.*$", "", df$sample)
+      } else {
+        df$label <- sub(" .*$", "", df$sample)
+      }
+      
+      df <- df[nzchar(df$label), ]
+      
+      if (nrow(df) < 10) {
+        showNotification("Need at least 10 labeled training samples", type = "error")
+        return(NULL)
+      }
+      
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing training file:", e$message), type = "error")
+      NULL
+    })
+  })
+  
+  target_data <- reactive({
+    req(input$target_file)
+    tryCatch({
+      df <- g25_parse_file(input$target_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing target file:", e$message), type = "error")
+      NULL
+    })
+  })
+  
+  output$status <- renderUI({
+    if (is.null(train_data()) || is.null(target_data())) {
+      div(class = "alert alert-info",
+          icon("info-circle"),
+          " Please upload both training and target datasets.")
+    } else {
+      n_train <- nrow(train_data())
+      n_target <- nrow(target_data())
+      n_classes <- length(unique(train_data()$label))
+      div(class = "alert alert-success",
+          icon("check-circle"),
+          sprintf(" Training: %d samples, %d classes | Target: %d samples",
+                  n_train, n_classes, n_target))
+    }
+  })
+  
+  model_result <- eventReactive(input$train_btn, {
+    req(train_data())
+    req(target_data())
+    
+    withProgress(message = "Training XGBoost model...", value = 0, {
+      tryCatch({
+        train_df <- train_data()
+        target_df <- target_data()
+        
+        incProgress(0.2, detail = "Preparing data...")
+        
+        X_train <- g25_to_matrix(train_df)
+        labels <- train_df$label
+        
+        classes <- sort(unique(labels))
+        y_train <- as.numeric(factor(labels, levels = classes)) - 1
+        n_classes <- length(classes)
+        
+        dtrain <- xgb.DMatrix(data = X_train, label = y_train)
+        
+        params <- list(
+          objective = "multi:softprob",
+          num_class = n_classes,
+          max_depth = input$max_depth,
+          eta = input$eta,
+          subsample = input$subsample,
+          colsample_bytree = 0.7,
+          eval_metric = "mlogloss"
+        )
+        
+        incProgress(0.4, detail = "Training model...")
+        
+        model <- xgb.train(
+          params = params,
+          data = dtrain,
+          nrounds = input$nrounds,
+          verbose = 0
+        )
+        
+        incProgress(0.7, detail = "Making predictions...")
+        
+        X_target <- g25_to_matrix(target_df)
+        dtarget <- xgb.DMatrix(data = X_target)
+        
+        pred_raw <- predict(model, dtarget)
+        
+        pred_matrix <- matrix(pred_raw, ncol = n_classes, byrow = TRUE)
+        colnames(pred_matrix) <- classes
+        rownames(pred_matrix) <- target_df$sample
+        
+        predictions <- data.frame()
+        for (i in seq_len(nrow(pred_matrix))) {
+          for (j in seq_len(ncol(pred_matrix))) {
+            predictions <- rbind(predictions, data.frame(
+              sample = rownames(pred_matrix)[i],
+              class = colnames(pred_matrix)[j],
+              probability = pred_matrix[i, j],
+              stringsAsFactors = FALSE
+            ))
+          }
+        }
+        
+        incProgress(1.0, detail = "Done!")
+        
+        list(
+          predictions = predictions,
+          classes = classes,
+          model = model
+        )
+      }, error = function(e) {
+        showNotification(paste("Training error:", e$message), type = "error")
+        NULL
+      })
+    })
+  })
+  
+  output$main_output <- renderUI({
+    req(model_result())
+    
+    result <- model_result()
+    target_samples <- unique(result$predictions$sample)
+    
+    tagList(
+      h4("Prediction Results"),
+      
+      selectInput("selected_sample", "Select Sample to Visualize",
+                  choices = target_samples),
+      
+      plotlyOutput("prediction_plot", height = "500px"),
+      
+      hr(),
+      h4("All Predictions"),
+      downloadButton("download_csv", "Download CSV"),
+      tableOutput("prediction_table")
+    )
+  })
+  
+  observe({
+    req(model_result())
+    samples <- unique(model_result()$predictions$sample)
+    updateSelectInput(session, "selected_sample", choices = samples)
+  })
+  
+  output$prediction_plot <- renderPlotly({
+    req(model_result())
+    req(input$selected_sample)
+    
+    g25_plot_predictions(
+      model_result()$predictions,
+      input$selected_sample,
+      theme_name = input$theme,
+      top_n = 10
+    )
+  })
+  
+  output$prediction_table <- renderTable({
+    req(model_result())
+    
+    preds <- model_result()$predictions
+    
+    # Get top prediction for each sample
+    samples <- unique(preds$sample)
+    result <- data.frame()
+    for (s in samples) {
+      s_preds <- preds[preds$sample == s, ]
+      best <- s_preds[which.max(s_preds$probability), ]
+      result <- rbind(result, data.frame(
+        Sample = s,
+        `Predicted Class` = best$class,
+        Probability = sprintf("%.1f%%", best$probability * 100),
+        stringsAsFactors = FALSE,
+        check.names = FALSE
+      ))
+    }
+    result
+  }, striped = TRUE, hover = TRUE, bordered = TRUE)
+  
+  output$download_csv <- downloadHandler(
+    filename = function() {
+      paste0("g25_predictions_", Sys.Date(), ".csv")
+    },
+    content = function(file) {
+      req(model_result())
+      write.csv(model_result()$predictions, file, row.names = FALSE)
+    }
+  )
+}
+
+shinyApp(ui, server)
+
+```
+
+## About this analysis
+
+### Hyperparameters
+
+| Parameter | Description | Tip |
+|-----------|-------------|-----|
+| **Boosting Rounds** | Number of trees to build | More = better fit but slower; 50-100 is usually enough |
+| **Tree Depth** | Maximum depth of each tree | Deeper = more complex patterns; 4-6 is typical |
+| **Learning Rate** | Step size for each boost | Lower = more robust but needs more rounds |
+| **Subsample** | Fraction of data per tree | 0.7-0.8 prevents overfitting |
+
+### Interpreting Results
+
+- **High probability (>70%)** — Strong match to that population
+- **Spread probabilities** — Admixed or intermediate sample
+- **Low max probability (<30%)** — Sample doesn't match any training class well
+
+### Label Format
+
+Format your training data like:
+```
+Russian:Sample001,0.12,0.14,...
+Yoruba:Sample001,0.05,-0.31,...
+Han:Sample001,-0.02,-0.25,...
+```

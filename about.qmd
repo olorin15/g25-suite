@@ -1,0 +1,149 @@
+---
+title: "Getting Started"
+subtitle: "How to obtain your G25 coordinates and use the G25 Suite apps"
+---
+
+## Overview
+
+The G25 Suite apps analyze **Global 25 (G25)** coordinates — a 25-dimensional representation of genetic ancestry. To use these tools, you first need to obtain your G25 coordinates from your raw DNA data.
+
+::: {.note-box .warning}
+### Important: Two steps required
+
+1. **Download your raw DNA data** from your testing company
+2. **Convert it to G25 coordinates** using a third-party service
+
+The apps on this site **cannot** process raw DNA files (23andMe, AncestryDNA, etc.) directly. They only work with pre-computed G25 coordinates.
+:::
+
+## Step 1: Download Your Raw DNA Data
+
+First, you need to download your raw DNA file from the company where you tested:
+
+::: {.step-guide}
+::: {.step-item}
+#### 23andMe
+Log in → Account Settings → 23andMe Data → Download Raw Data
+:::
+::: {.step-item}
+#### AncestryDNA
+Log in → DNA Tab → Settings → Download Raw DNA Data
+:::
+::: {.step-item}
+#### MyHeritage
+Log in → DNA → Manage DNA Kits → Download
+:::
+::: {.step-item}
+#### FamilyTreeDNA
+Log in → myFTDNA → Downloads
+:::
+::: {.step-item}
+#### Living DNA
+Log in → DNA Results → Download Raw Data
+:::
+:::
+
+This gives you a text file (usually `.txt` or `.csv`) containing hundreds of thousands of SNP genotypes.
+
+## Step 2: Convert to G25 Coordinates
+
+Your raw DNA file needs to be converted to the **Global 25** coordinate system. Two popular services offer this:
+
+### Option A: Genoplot
+
+1. Go to [genoplot.com](https://genoplot.com)
+2. Create an account or log in
+3. Upload your raw DNA file
+4. Select "Global 25" as the coordinate system
+5. Download your G25 coordinates as a CSV/TXT file
+
+### Option B: Illustrative DNA
+
+1. Go to [illustrativedna.com](https://illustrativedna.com)
+2. Upload your raw DNA file
+3. Choose the G25/G25 coordinates option
+4. Download the results
+
+::: {.note-box .info}
+### What you'll get
+
+The output is a file with 26 columns:
+- **Column 1**: Sample identifier (e.g., `YourName:KIT123`)
+- **Columns 2-26**: 25 numeric values (PC1 through PC25)
+
+Example row:
+```
+MySample:KIT001,0.124067,0.148267,0.050157,-0.017765,0.039392,...
+```
+:::
+
+## Step 3: Prepare Your Data File
+
+The G25 Suite apps accept files in these formats:
+
+| Format | Extension | Separator |
+|--------|-----------|-----------|
+| CSV | `.csv` | Comma `,` |
+| Tab-separated | `.txt`, `.tsv` | Tab `\t` |
+| Space-separated | `.txt` | Space ` ` |
+
+**Required structure:**
+- First column: sample name (string)
+- Columns 2-26: PC1 through PC25 (numeric)
+- Header row optional (apps will detect and handle both cases)
+
+### Example file (`my_g25.csv`):
+```
+sample,PC1,PC2,PC3,...,PC25
+MySample:KIT001,0.124067,0.148267,0.050157,...,-0.001197
+MySample:KIT002,0.113823,0.149283,-0.005280,...,-0.001197
+```
+
+## Step 4: Choose an App
+
+Once you have your G25 coordinates file, choose the right tool for your analysis:
+
+| App | Best for | What it does |
+|-----|----------|--------------|
+| **[G25 Explore](apps/explore.qmd)** | Finding closest populations | PCA visualization + k-nearest neighbors |
+| **[G25 Cluster](apps/cluster.qmd)** | Understanding group structure | Hierarchical clustering + dendrograms |
+| **[G25 Graph](apps/graph.qmd)** | Visualizing relationships | Network graph of nearest neighbors |
+| **[G25 Predict](apps/predict.qmd)** | Ancestry composition | XGBoost machine learning classification |
+
+## Using Reference Datasets
+
+For meaningful results, you'll want to compare your samples against **reference populations**. You can:
+
+1. **Upload your own reference dataset** — Many public G25 datasets are available
+2. **Use the bundled sample data** — Each app includes a small demo dataset
+3. **Combine sources** — Upload both your target samples and reference populations
+
+### Popular G25 reference sources:
+
+- [Vahaduo G25 Download](https://vahaduo.github.io/g25download/) — Modern and ancient population averages
+- [Eurogenes Blog](https://eurogenes.blogspot.com/2019/07/getting-most-out-of-global25_12.html) — Original G25 datasheets
+- Academic datasets from [Reich Lab](https://dataverse.harvard.edu/dataverse/papers) and others
+
+## Privacy & Security
+
+::: {.note-box .info}
+### Your data stays on your machine
+
+All G25 Suite apps run **entirely in your browser** using WebAssembly technology. When you upload a file:
+
+- ✅ The file is read locally by your browser
+- ✅ All computations happen on your device
+- ✅ Nothing is transmitted to any server
+- ✅ Closing the tab clears all data
+
+This is different from web services that process your DNA data on their servers.
+:::
+
+## Next Steps
+
+Ready to explore? Pick an app:
+
+- [🔍 G25 Explore](apps/explore.qmd) — Start here if you're new
+- [🌳 G25 Cluster](apps/cluster.qmd) — For understanding population structure
+- [🕸️ G25 Graph](apps/graph.qmd) — For network visualizations
+- [🎯 G25 Predict](apps/predict.qmd) — For ancestry composition estimates

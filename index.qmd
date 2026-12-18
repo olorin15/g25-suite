@@ -1,0 +1,183 @@
+---
+title: "G25 Suite"
+subtitle: "Interactive tools for exploring genetic ancestry with Global 25 coordinates"
+page-layout: full
+title-block-banner: false
+---
+
+::: {.app-header}
+# G25 Suite {.display-4}
+
+Interactive, browser-based tools for analyzing genetic ancestry data using **Global 25 (G25)** coordinates. All computations run locally in your browser via WebAssembly — no data ever leaves your machine.
+
+[Get Started](about.qmd){.btn .btn-primary .btn-lg} [Try the Apps](#apps){.btn .btn-outline-secondary .btn-lg}
+:::
+
+## What is G25?
+
+**Global 25** is a set of 25 principal components derived from a global dataset of modern and ancient DNA samples. It's widely used in the genetic genealogy community to compare your DNA against reference populations from around the world and across time.
+
+Your raw DNA data from companies like 23andMe, AncestryDNA, or MyHeritage can be converted to G25 coordinates using services like [Genoplot](https://genoplot.com) or [Illustrative DNA](https://illustrativedna.com).
+
+::: {.note-box .info}
+### Before you begin
+
+You'll need two things:
+
+1. **Raw DNA data** — Download this from your testing company (23andMe, AncestryDNA, MyHeritage, etc.)
+2. **G25 coordinates** — Convert your raw data using [genoplot.com](https://genoplot.com) or [illustrativedna.com](https://illustrativedna.com)
+
+[Read the full guide →](about.qmd)
+:::
+
+## Apps {#apps}
+
+::: {.feature-grid}
+
+::: {.feature-card}
+### 🔍 G25 Explore
+Run **PCA** and **k-nearest neighbors** analysis on your G25 data. Visualize where you fall among modern and ancient populations with interactive, zoomable plots.
+
+[Open G25 Explore →](apps/explore.qmd)
+:::
+
+::: {.feature-card}
+### 🌳 G25 Cluster
+Apply **hierarchical clustering** to group samples by genetic similarity. Interactive dendrograms let you explore relationships at different distance thresholds.
+
+[Open G25 Cluster →](apps/cluster.qmd)
+:::
+
+::: {.feature-card}
+### 🕸️ G25 Graph
+Build a **network graph** from k-nearest neighbors. See which populations are most closely connected to your samples in an interactive force-directed layout.
+
+[Open G25 Graph →](apps/graph.qmd)
+:::
+
+::: {.feature-card}
+### 🎯 G25 Predict
+Use **XGBoost** machine learning to predict ancestral components. Train on reference populations and get probability estimates for your target samples.
+
+[Open G25 Predict →](apps/predict.qmd)
+:::
+
+:::
+
+## Features
+
+All apps support:
+
+- **📤 File upload** — Upload your own G25 datasets (CSV or TXT format)
+- **🎨 Color themes** — Choose from Kanagawa, Nord, One Dark, Atom One, or Material
+- **🖱️ Interactive plots** — Hover for details, zoom, pan, and rotate 3D views
+- **📥 PNG export** — Download any plot as a high-resolution image
+- **🔒 Privacy first** — Everything runs in your browser. No servers, no data collection.
+
+## Color Schemes
+
+Pick your favorite editor theme:
+
+::: {.swatch-grid}
+::: {.swatch}
+::: {.swatch-colors}
+::: {style="background:#e46876"}
+:::
+::: {style="background:#ffa066"}
+:::
+::: {style="background:#e6c384"}
+:::
+::: {style="background:#98bb6c"}
+:::
+::: {style="background:#7e9cd8"}
+:::
+::: {style="background:#7fb4ca"}
+:::
+::: {style="background:#957fb8"}
+:::
+:::
+::: {.swatch-label}
+Kanagawa
+:::
+:::
+
+::: {.swatch}
+::: {.swatch-colors}
+::: {style="background:#bf616a"}
+:::
+::: {style="background:#d08770"}
+:::
+::: {style="background:#ebcb8b"}
+:::
+::: {style="background:#a3be8c"}
+:::
+::: {style="background:#88c0d0"}
+:::
+::: {style="background:#81a1c1"}
+:::
+::: {style="background:#b48ead"}
+:::
+:::
+::: {.swatch-label}
+Nord
+:::
+:::
+
+::: {.swatch}
+::: {.swatch-colors}
+::: {style="background:#e06c75"}
+:::
+::: {style="background:#d19a66"}
+:::
+::: {style="background:#e5c07b"}
+:::
+::: {style="background:#98c379"}
+:::
+::: {style="background:#56b6c2"}
+:::
+::: {style="background:#61afef"}
+:::
+::: {style="background:#c678dd"}
+:::
+:::
+::: {.swatch-label}
+One Dark
+:::
+:::
+
+::: {.swatch}
+::: {.swatch-colors}
+::: {style="background:#f07178"}
+:::
+::: {style="background:#f78c6c"}
+:::
+::: {style="background:#ffcb6b"}
+:::
+::: {style="background:#c3e88d"}
+:::
+::: {style="background:#89ddff"}
+:::
+::: {style="background:#82aaff"}
+:::
+::: {style="background:#c792ea"}
+:::
+:::
+::: {.swatch-label}
+Material
+:::
+:::
+:::
+
+## Technology
+
+G25 Suite is built with:
+
+- **[Quarto](https://quarto.org)** — Scientific publishing system
+- **[Shinylive](https://posit-dev.github.io/r-shinylive/)** — Shiny apps running in the browser via WebAssembly
+- **[webR](https://docs.r-wasm.org/webr/latest/)** — R compiled to WebAssembly
+- **[Plotly](https://plotly.com/r/)** — Interactive visualizations
+- **[bslib](https://rstudio.github.io/bslib/)** — Modern Bootstrap 5 UI components
+
+::: {.footer}
+Built with ❤️ for the genetic genealogy community · [GitHub](https://github.com/timpiatenko/g25-suite) · [Blog](https://timpiatenko.substack.com/s/genetic-genealogy)
+:::

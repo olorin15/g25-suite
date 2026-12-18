@@ -1,0 +1,224 @@
+/*-- scss:defaults --*/
+
+// Base colors - Tokyo Night inspired dark theme as default
+$body-bg: #1a1b26;
+$body-color: #c0caf5;
+$link-color: #7aa2f7;
+$input-bg: #1f2335;
+$input-color: #c0caf5;
+$border-color: #414868;
+
+// Navbar
+$navbar-bg: #16161e;
+$navbar-fg: #c0caf5;
+$navbar-hl: #7aa2f7;
+
+// Fonts
+$font-family-sans-serif: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+$font-family-monospace: "SF Mono", "Fira Code", "JetBrains Mono", Menlo, Consolas, monospace;
+$headings-font-weight: 600;
+
+// Cards
+$card-bg: #1f2335;
+$card-border-color: #414868;
+
+/*-- scss:rules --*/
+
+:root {
+  // Kanagawa palette
+  --kanagawa-bg: #1f1f28;
+  --kanagawa-bg-alt: #2a2a37;
+  --kanagawa-fg: #dcd7ba;
+  --kanagawa-red: #e46876;
+  --kanagawa-orange: #ffa066;
+  --kanagawa-yellow: #e6c384;
+  --kanagawa-green: #98bb6c;
+  --kanagawa-cyan: #7e9cd8;
+  --kanagawa-blue: #7fb4ca;
+  --kanagawa-purple: #957fb8;
+
+  // Nord palette
+  --nord-bg: #2e3440;
+  --nord-bg-alt: #3b4252;
+  --nord-fg: #eceff4;
+  --nord-red: #bf616a;
+  --nord-orange: #d08770;
+  --nord-yellow: #ebcb8b;
+  --nord-green: #a3be8c;
+  --nord-cyan: #88c0d0;
+  --nord-blue: #81a1c1;
+  --nord-purple: #b48ead;
+
+  // One Dark palette
+  --one-bg: #282c34;
+  --one-bg-alt: #21252b;
+  --one-fg: #abb2bf;
+  --one-red: #e06c75;
+  --one-orange: #d19a66;
+  --one-yellow: #e5c07b;
+  --one-green: #98c379;
+  --one-cyan: #56b6c2;
+  --one-blue: #61afef;
+  --one-purple: #c678dd;
+
+  // Atom One Dark palette
+  --atom-bg: #282c34;
+  --atom-bg-alt: #21252b;
+  --atom-fg: #abb2bf;
+  --atom-red: #e06c75;
+  --atom-orange: #d19a66;
+  --atom-yellow: #e5c07b;
+  --atom-green: #98c379;
+  --atom-cyan: #56b6c2;
+  --atom-blue: #61afef;
+  --atom-purple: #c678dd;
+
+  // Material palette
+  --material-bg: #263238;
+  --material-bg-alt: #1c2529;
+  --material-fg: #eeffff;
+  --material-red: #f07178;
+  --material-orange: #f78c6c;
+  --material-yellow: #ffcb6b;
+  --material-green: #c3e88d;
+  --material-cyan: #89ddff;
+  --material-blue: #82aaff;
+  --material-purple: #c792ea;
+}
+
+body {
+  background-color: var(--kanagawa-bg);
+  color: var(--kanagawa-fg);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+// Theme switcher classes
+body.theme-kanagawa {
+  --bg: var(--kanagawa-bg);
+  --bg-alt: var(--kanagawa-bg-alt);
+  --fg: var(--kanagawa-fg);
+  --accent1: var(--kanagawa-red);
+  --accent2: var(--kanagawa-orange);
+  --accent3: var(--kanagawa-yellow);
+  --accent4: var(--kanagawa-green);
+  --accent5: var(--kanagawa-cyan);
+  --accent6: var(--kanagawa-blue);
+  --accent7: var(--kanagawa-purple);
+}
+
+body.theme-nord {
+  --bg: var(--nord-bg);
+  --bg-alt: var(--nord-bg-alt);
+  --fg: var(--nord-fg);
+  --accent1: var(--nord-red);
+  --accent2: var(--nord-orange);
+  --accent3: var(--nord-yellow);
+  --accent4: var(--nord-green);
+  --accent5: var(--nord-cyan);
+  --accent6: var(--nord-blue);
+  --accent7: var(--nord-purple);
+}
+
+body.theme-one {
+  --bg: var(--one-bg);
+  --bg-alt: var(--one-bg-alt);
+  --fg: var(--one-fg);
+  --accent1: var(--one-red);
+  --accent2: var(--one-orange);
+  --accent3: var(--one-yellow);
+  --accent4: var(--one-green);
+  --accent5: var(--one-cyan);
+  --accent6: var(--one-blue);
+  --accent7: var(--one-purple);
+}
+
+body.theme-atom {
+  --bg: var(--atom-bg);
+  --bg-alt: var(--atom-bg-alt);
+  --fg: var(--atom-fg);
+  --accent1: var(--atom-red);
+  --accent2: var(--atom-orange);
+  --accent3: var(--atom-yellow);
+  --accent4: var(--atom-green);
+  --accent5: var(--atom-cyan);
+  --accent6: var(--atom-blue);
+  --accent7: var(--atom-purple);
+}
+
+body.theme-material {
+  --bg: var(--material-bg);
+  --bg-alt: var(--material-bg-alt);
+  --fg: var(--material-fg);
+  --accent1: var(--material-red);
+  --accent2: var(--material-orange);
+  --accent3: var(--material-yellow);
+  --accent4: var(--material-green);
+  --accent5: var(--material-cyan);
+  --accent6: var(--material-blue);
+  --accent7: var(--material-purple);
+}
+
+// Apply theme variables
+body {
+  background-color: var(--bg, var(--kanagawa-bg));
+  color: var(--fg, var(--kanagawa-fg));
+}
+
+.navbar {
+  background-color: var(--bg-alt, #16161e) !important;
+  border-bottom: 1px solid var(--accent5, #414868);
+}
+
+.navbar-brand, .nav-link {
+  color: var(--fg, #c0caf5) !important;
+}
+
+.nav-link:hover, .nav-link:focus {
+  color: var(--accent6, #7aa2f7) !important;
+}
+
+.card {
+  background-color: var(--bg-alt, #1f2335);
+  border-color: var(--accent5, #414868);
+}
+
+a {
+  color: var(--accent6, #7aa2f7);
+}
+
+a:hover {
+  color: var(--accent5, #7e9cd8);
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--fg, #c0caf5);
+}
+
+// Shinylive container styling
+.shinylive-container {
+  border: 1px solid var(--accent5, #414868);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 1rem 0;
+}
+
+// Code blocks
+pre, code {
+  background-color: var(--bg-alt, #1f2335);
+  color: var(--fg, #c0caf5);
+  border: 1px solid var(--accent5, #414868);
+}
+
+// Tables
+table {
+  border-color: var(--accent5, #414868);
+}
+
+th {
+  background-color: var(--bg-alt, #1f2335);
+  color: var(--accent6, #7aa2f7);
+}
+
+td, th {
+  border-color: var(--accent5, #414868);
+}

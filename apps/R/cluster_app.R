@@ -1,0 +1,174 @@
+# G25 Cluster App - Hierarchical Clustering
+# This file is included via ## file: app.R in cluster.qmd
+
+library(shiny)
+library(bslib)
+library(plotly)
+library(cluster)
+
+ui <- page_fillable(
+  theme = bs_theme(
+    version = 5,
+    bg = "#1f1f28",
+    fg = "#dcd7ba",
+    primary = "#7e9cd8",
+    secondary = "#957fb8",
+    success = "#98bb6c",
+    info = "#7fb4ca",
+    warning = "#e6c384",
+    danger = "#e46876"
+  ),
+  
+  layout_sidebar(
+    sidebar = sidebar(
+      title = "Settings",
+      width = 300,
+      
+      h5("Data Upload"),
+      fileInput("data_file", 
+                "G25 Dataset",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload G25 coordinates file"),
+      
+      hr(),
+      h5("Clustering Parameters"),
+      selectInput("method", "Linkage Method",
+                  choices = c("Ward's minimum variance" = "ward.D2",
+                              "Complete linkage" = "complete",
+                              "Single linkage" = "single",
+                              "Average linkage (UPGMA)" = "average",
+                              "McQuitty" = "mcquitty",
+                              "Median" = "median",
+                              "Centroid" = "centroid"),
+                  selected = "ward.D2"),
+      
+      selectInput("dist_method", "Distance Metric",
+                  choices = c("Euclidean" = "euclidean",
+                              "Manhattan" = "manhattan",
+                              "Maximum" = "maximum",
+                              "Canberra" = "canberra",
+                              "Minkowski" = "minkowski"),
+                  selected = "euclidean"),
+      
+      sliderInput("n_clusters", "Highlight Clusters (k)",
+                  min = 0, max = 15, value = 5,
+                  ticks = FALSE),
+      
+      hr(),
+      h5("Appearance"),
+      selectInput("theme", "Color Theme",
+                  choices = c("Kanagawa" = "kanagawa",
+                              "Nord" = "nord",
+                              "One Dark" = "one",
+                              "Atom One" = "atom",
+                              "Material" = "material"),
+                  selected = "kanagawa")
+    ),
+    
+    div(
+      class = "p-3",
+      uiOutput("status"),
+      uiOutput("main_output")
+    )
+  )
+)
+
+server <- function(input, output, session) {
+  
+  dataset <- reactive({
+    req(input$data_file)
+    tryCatch({
+      df <- g25_parse_file(input$data_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing file:", e$message), type = "error")
+      NULL
+    })
+  })
+  
+  output$status <- renderUI({
+    if (is.null(dataset())) {
+      div(class = "alert alert-info",
+          icon("info-circle"), " Please upload a G25 dataset to begin.")
+    } else {
+      div(class = "alert alert-success",
+          icon("check-circle"),
+          sprintf(" Loaded %d samples", nrow(dataset())))
+    }
+  })
+  
+  hc_result <- reactive({
+    req(dataset())
+    mat <- g25_to_matrix(dataset())
+    
+    tryCatch({
+      d <- dist(mat, method = input$dist_method)
+      hclust(d, method = input$method)
+    }, error = function(e) {
+      showNotification(paste("Clustering error:", e$message), type = "error")
+      NULL
+    })
+  })
+  
+  cluster_assignments <- reactive({
+    req(hc_result())
+    req(dataset())
+    req(input$n_clusters > 0)
+    
+    clusters <- cutree(hc_result(), k = input$n_clusters)
+    data.frame(
+      sample = names(clusters),
+      cluster = as.factor(clusters),
+      stringsAsFactors = FALSE
+    )
+  })
+  
+  output$main_output <- renderUI({
+    req(dataset())
+    req(hc_result())
+    
+    tagList(
+      h4("Hierarchical Clustering Dendrogram"),
+      plotlyOutput("dendro_plot", height = "600px"),
+      
+      conditionalPanel(
+        condition = "input.n_clusters > 0",
+        hr(),
+        h4("Cluster Assignments"),
+        tableOutput("cluster_table")
+      )
+    )
+  })
+  
+  output$dendro_plot <- renderPlotly({
+    req(hc_result())
+    req(dataset())
+    
+    g25_plot_dendrogram(
+      hc_result(),
+      dataset(),
+      theme_name = input$theme,
+      k = input$n_clusters
+    )
+  })
+  
+  output$cluster_table <- renderTable({
+    req(cluster_assignments())
+    req(dataset())
+    
+    df <- dataset()
+    df$group <- g25_extract_group(df$sample)
+    
+    result <- merge(cluster_assignments(), df[, c("sample", "group")], by = "sample")
+    result <- result[order(result$cluster, result$group), ]
+    colnames(result) <- c("Sample", "Cluster", "Population Group")
+    result
+  }, striped = TRUE, hover = TRUE, bordered = TRUE)
+}
+
+shinyApp(ui, server)

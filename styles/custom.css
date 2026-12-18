@@ -1,0 +1,213 @@
+/* Custom styles for G25 Suite */
+
+/* Theme switcher button */
+.theme-switcher {
+  position: fixed;
+  top: 70px;
+  right: 20px;
+  z-index: 1000;
+  background: var(--bg-alt, #1f2335);
+  border: 1px solid var(--accent5, #414868);
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--fg, #c0caf5);
+  transition: all 0.2s ease;
+}
+
+.theme-switcher:hover {
+  border-color: var(--accent6, #7aa2f7);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.theme-switcher select {
+  background: var(--bg, #1a1b26);
+  color: var(--fg, #c0caf5);
+  border: 1px solid var(--accent5, #414868);
+  border-radius: 4px;
+  padding: 4px 8px;
+  margin-left: 8px;
+  cursor: pointer;
+}
+
+/* App header styling */
+.app-header {
+  padding: 2rem 0 1rem 0;
+  border-bottom: 2px solid var(--accent5, #414868);
+  margin-bottom: 2rem;
+}
+
+.app-header h1 {
+  margin-bottom: 0.5rem;
+}
+
+.app-header .lead {
+  color: var(--accent6, #7aa2f7);
+  font-size: 1.1rem;
+}
+
+/* Feature cards on landing page */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin: 2rem 0;
+}
+
+.feature-card {
+  background: var(--bg-alt, #1f2335);
+  border: 1px solid var(--accent5, #414868);
+  border-radius: 12px;
+  padding: 1.5rem;
+  transition: all 0.3s ease;
+}
+
+.feature-card:hover {
+  border-color: var(--accent6, #7aa2f7);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.feature-card h3 {
+  color: var(--accent6, #7aa2f7);
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.feature-card p {
+  color: var(--fg, #c0caf5);
+  opacity: 0.85;
+  margin-bottom: 0;
+}
+
+.feature-card .icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+/* Step-by-step guide */
+.step-guide {
+  counter-reset: step;
+  margin: 2rem 0;
+}
+
+.step-item {
+  position: relative;
+  padding-left: 3rem;
+  margin-bottom: 1.5rem;
+  counter-increment: step;
+}
+
+.step-item::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2rem;
+  height: 2rem;
+  background: var(--accent6, #7aa2f7);
+  color: var(--bg, #1a1b26);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 0.9rem;
+}
+
+.step-item h4 {
+  margin: 0 0 0.25rem 0;
+  color: var(--fg, #c0caf5);
+}
+
+.step-item p {
+  margin: 0;
+  color: var(--fg, #c0caf5);
+  opacity: 0.8;
+}
+
+/* Warning/note boxes */
+.note-box {
+  background: var(--bg-alt, #1f2335);
+  border-left: 4px solid var(--accent3, #e6c384);
+  padding: 1rem 1.5rem;
+  margin: 1.5rem 0;
+  border-radius: 0 8px 8px 0;
+}
+
+.note-box.warning {
+  border-left-color: var(--accent2, #ffa066);
+}
+
+.note-box.info {
+  border-left-color: var(--accent5, #7e9cd8);
+}
+
+.note-box h4 {
+  margin-top: 0;
+  color: var(--accent3, #e6c384);
+}
+
+.note-box.warning h4 {
+  color: var(--accent2, #ffa066);
+}
+
+.note-box.info h4 {
+  color: var(--accent5, #7e9cd8);
+}
+
+/* Color scheme preview swatches */
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.swatch {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--accent5, #414868);
+}
+
+.swatch-colors {
+  display: flex;
+  height: 40px;
+}
+
+.swatch-colors div {
+  flex: 1;
+}
+
+.swatch-label {
+  padding: 0.5rem;
+  text-align: center;
+  font-size: 0.8rem;
+  background: var(--bg-alt, #1f2335);
+  color: var(--fg, #c0caf5);
+}
+
+/* Footer */
+.footer {
+  margin-top: 4rem;
+  padding: 2rem 0;
+  border-top: 1px solid var(--accent5, #414868);
+  text-align: center;
+  color: var(--fg, #c0caf5);
+  opacity: 0.6;
+  font-size: 0.9rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .theme-switcher {
+    top: auto;
+    bottom: 20px;
+    right: 20px;
+  }
+  
+  .feature-grid {
+    grid-template-columns: 1fr;
+  }
+}

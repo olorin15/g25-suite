@@ -1,0 +1,62 @@
+project:
+  type: website
+  output-dir: _site
+
+website:
+  title: "G25 Suite"
+  description: "Interactive tools for exploring genetic ancestry data using Global 25 coordinates"
+  site-url: https://timpiatenko.github.io/g25-suite
+  repo-url: https://github.com/timpiatenko/g25-suite
+  repo-actions: [issue, source]
+  navbar:
+    background: "#1a1b26"
+    foreground: "#c0caf5"
+    left:
+      - href: index.qmd
+        text: Home
+      - href: about.qmd
+        text: Getting Started
+      - text: Apps
+        menu:
+          - href: apps/explore.qmd
+            text: "G25 Explore (PCA + kNN)"
+          - href: apps/cluster.qmd
+            text: "G25 Cluster (Hierarchical)"
+          - href: apps/graph.qmd
+            text: "G25 Graph (kNN Network)"
+          - href: apps/predict.qmd
+            text: "G25 Predict (XGBoost)"
+    right:
+      - icon: github
+        href: https://github.com/timpiatenko/g25-suite
+  sidebar:
+    - contents:
+        - href: index.qmd
+          text: Home
+        - href: about.qmd
+          text: Getting Started
+        - section: Applications
+          contents:
+            - href: apps/explore.qmd
+              text: G25 Explore
+            - href: apps/cluster.qmd
+              text: G25 Cluster
+            - href: apps/graph.qmd
+              text: G25 Graph
+            - href: apps/predict.qmd
+              text: G25 Predict
+
+format:
+  html:
+    theme:
+      - styles/theme.scss
+    css: styles/custom.css
+    include-in-header:
+      - text: <script src="styles/theme-switcher.js"></script>
+    toc: true
+    toc-depth: 3
+    code-fold: false
+    code-tools: false
+
+filters:
+  - shinylive
