@@ -760,8 +760,8 @@ ui <- page_fillable(
     info = "#7fb4ca",
     warning = "#e6c384",
     danger = "#e46876",
-    base_font = font_google("Inter"),
-    code_font = font_google("JetBrains Mono")
+    base_font = font_collection("-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"),
+    code_font = font_collection("SF Mono", "Fira Code", "JetBrains Mono", "Menlo", "Consolas", "monospace")
   ),
   
   layout_sidebar(
