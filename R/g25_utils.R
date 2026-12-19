@@ -267,7 +267,7 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
   
   # Build plot
   p <- plotly::plot_ly()
-  
+
   for (i in seq_along(groups)) {
     grp_data <- coords[coords$group == groups[i], ]
     p <- p %>% plotly::add_markers(
@@ -284,7 +284,14 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
         opacity = 0.7,
         line = list(color = th$bg, width = 1)
       )
-    )
+    ) %>%
+      plotly::style(
+        hoverlabel = list(
+          bgcolor = "#1a1a2e",
+          bordercolor = colors[i],
+          font = list(color = "#e8e8f0", size = 13, family = "monospace")
+        )
+      )
   }
   
   # Add labels if requested

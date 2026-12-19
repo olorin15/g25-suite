@@ -64,7 +64,8 @@ ui <- page_fillable(
                               "Stress majorization" = "stress",
                               "Kamada-Kawai" = "kk",
                               "Circle" = "circle"),
-                  selected = "fr"),
+                  selected = "fr",
+                  selectize = FALSE),
 
       sliderInput("edge_threshold", "Max edge distance",
                   min = 0, max = 1, value = 0.5, step = 0.05),
@@ -82,7 +83,8 @@ ui <- page_fillable(
                               "One Dark" = "one",
                               "Atom One" = "atom",
                               "Material" = "material"),
-                  selected = "kanagawa")
+                  selected = "kanagawa",
+                  selectize = FALSE)
     ),
 
     div(

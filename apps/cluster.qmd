@@ -291,7 +291,7 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
   
   # Build plot
   p <- plotly::plot_ly()
-  
+
   for (i in seq_along(groups)) {
     grp_data <- coords[coords$group == groups[i], ]
     p <- p %>% plotly::add_markers(
@@ -308,7 +308,14 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
         opacity = 0.7,
         line = list(color = th$bg, width = 1)
       )
-    )
+    ) %>%
+      plotly::style(
+        hoverlabel = list(
+          bgcolor = "#1a1a2e",
+          bordercolor = colors[i],
+          font = list(color = "#e8e8f0", size = 13, family = "monospace")
+        )
+      )
   }
   
   # Add labels if requested
@@ -829,7 +836,8 @@ ui <- page_fillable(
                               "McQuitty" = "mcquitty",
                               "Median" = "median",
                               "Centroid" = "centroid"),
-                  selected = "ward.D2"),
+                  selected = "ward.D2",
+                  selectize = FALSE),
 
       selectInput("dist_method", "Distance Metric",
                   choices = c("Euclidean" = "euclidean",
@@ -837,7 +845,8 @@ ui <- page_fillable(
                               "Maximum" = "maximum",
                               "Canberra" = "canberra",
                               "Minkowski" = "minkowski"),
-                  selected = "euclidean"),
+                  selected = "euclidean",
+                  selectize = FALSE),
 
       sliderInput("n_clusters", "Highlight Clusters (k)",
                   min = 0, max = 15, value = 5,
@@ -856,7 +865,8 @@ ui <- page_fillable(
                               "One Dark" = "one",
                               "Atom One" = "atom",
                               "Material" = "material"),
-                  selected = "kanagawa")
+                  selected = "kanagawa",
+                  selectize = FALSE)
     ),
 
     div(

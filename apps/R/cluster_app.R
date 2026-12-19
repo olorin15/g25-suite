@@ -63,7 +63,8 @@ ui <- page_fillable(
                               "McQuitty" = "mcquitty",
                               "Median" = "median",
                               "Centroid" = "centroid"),
-                  selected = "ward.D2"),
+                  selected = "ward.D2",
+                  selectize = FALSE),
 
       selectInput("dist_method", "Distance Metric",
                   choices = c("Euclidean" = "euclidean",
@@ -71,7 +72,8 @@ ui <- page_fillable(
                               "Maximum" = "maximum",
                               "Canberra" = "canberra",
                               "Minkowski" = "minkowski"),
-                  selected = "euclidean"),
+                  selected = "euclidean",
+                  selectize = FALSE),
 
       sliderInput("n_clusters", "Highlight Clusters (k)",
                   min = 0, max = 15, value = 5,
@@ -90,7 +92,8 @@ ui <- page_fillable(
                               "One Dark" = "one",
                               "Atom One" = "atom",
                               "Material" = "material"),
-                  selected = "kanagawa")
+                  selected = "kanagawa",
+                  selectize = FALSE)
     ),
 
     div(

@@ -63,7 +63,8 @@ ui <- page_fillable(
                   choices = c("Text before colon (Russian:Sample1)" = "colon",
                               "Text before underscore (Russian_Sample1)" = "underscore",
                               "First word (Russian Sample1)" = "word"),
-                  selected = "colon"),
+                  selected = "colon",
+                  selectize = FALSE),
 
       hr(),
       h5("XGBoost Parameters"),
@@ -89,7 +90,8 @@ ui <- page_fillable(
                               "One Dark" = "one",
                               "Atom One" = "atom",
                               "Material" = "material"),
-                  selected = "kanagawa")
+                  selected = "kanagawa",
+                  selectize = FALSE)
     ),
 
     div(
@@ -99,7 +101,7 @@ ui <- page_fillable(
 
       h4("Prediction Results"),
       selectInput("selected_sample", "Select Sample to Visualize",
-                  choices = NULL),
+                  choices = NULL, selectize = FALSE),
       plotlyOutput("prediction_plot", height = "500px"),
       hr(),
       h4("All Predictions"),

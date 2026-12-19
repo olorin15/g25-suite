@@ -74,14 +74,20 @@ ui <- page_fillable(
 
       conditionalPanel(
         condition = "input.analysis_type == 'knn'",
-        selectInput("knn_target", "Target Sample (required)", choices = NULL),
+        selectInput("knn_target", "Target Sample (required)", choices = NULL,
+                    selectize = FALSE),
         sliderInput("knn_k", "Number of neighbors", min = 5, max = 50, value = 15)
       ),
 
       hr(),
-      actionButton("run_btn", "Run Analysis",
-                   icon = icon("play"),
-                   class = "btn-primary w-100"),
+      fluidRow(
+        column(6, actionButton("run_btn", "Run",
+                               icon = icon("play"),
+                               class = "btn-primary w-100")),
+        column(6, actionButton("refresh_btn", "Refresh",
+                               icon = icon("refresh"),
+                               class = "btn-secondary w-100"))
+      ),
 
       hr(),
       h5("Appearance"),
@@ -91,12 +97,14 @@ ui <- page_fillable(
                               "One Dark" = "one",
                               "Atom One" = "atom",
                               "Material" = "material"),
-                  selected = "kanagawa")
+                  selected = "kanagawa",
+                  selectize = FALSE)
     ),
 
     div(
       class = "p-3",
       uiOutput("status"),
+      uiOutput("knn_target_msg"),
       uiOutput("placeholder"),
 
       # PCA outputs — always in DOM, render functions control visibility via req()
@@ -185,8 +193,24 @@ server <- function(input, output, session) {
 
   # Track whether analysis has been run
   has_run <- reactiveVal(FALSE)
+  refresh_count <- reactiveVal(0)
+
   observeEvent(input$run_btn, {
     has_run(TRUE)
+  })
+
+  observeEvent(input$refresh_btn, {
+    refresh_count(refresh_count() + 1)
+    has_run(TRUE)
+  })
+
+  # Show message when switching to kNN without target file
+  output$knn_target_msg <- renderUI({
+    if (input$analysis_type != "knn") return(NULL)
+    if (!is.null(target_data())) return(NULL)
+    div(class = "alert alert-warning",
+        icon("exclamation-triangle"),
+        " kNN requires a target samples file. Please upload one above.")
   })
 
   # Placeholder message — shown when data loaded but Run not clicked
@@ -195,11 +219,11 @@ server <- function(input, output, session) {
     if (has_run()) return(NULL)
     div(class = "alert alert-secondary",
         icon("play-circle"),
-        " Click 'Run Analysis' to generate results.")
+        " Click 'Run' to generate results.")
   })
 
-  # PCA analysis — triggered by Run button
-  pca_result <- eventReactive(input$run_btn, {
+  # PCA analysis — triggered by Run or Refresh button
+  pca_result <- eventReactive(c(input$run_btn, input$refresh_btn), {
     req(ref_data())
     req(input$analysis_type == "pca")
     mat <- g25_to_matrix(ref_data())
@@ -211,8 +235,8 @@ server <- function(input, output, session) {
     })
   })
 
-  # kNN analysis — triggered by Run button, requires target selection
-  knn_result <- eventReactive(input$run_btn, {
+  # kNN analysis — triggered by Run or Refresh button, requires target selection
+  knn_result <- eventReactive(c(input$run_btn, input$refresh_btn), {
     req(ref_data())
     req(input$analysis_type == "knn")
 
@@ -264,6 +288,7 @@ server <- function(input, output, session) {
 
   # PCA plot
   output$pca_plot <- renderPlotly({
+    refresh_count()  # Force re-render on refresh
     req(has_run())
     req(input$analysis_type == "pca")
     req(pca_result())
@@ -280,6 +305,7 @@ server <- function(input, output, session) {
 
   # Variance explained plot — fixed PC ordering
   output$variance_plot <- renderPlotly({
+    refresh_count()  # Force re-render on refresh
     req(has_run())
     req(input$analysis_type == "pca")
     req(pca_result())
@@ -321,6 +347,7 @@ server <- function(input, output, session) {
 
   # kNN plot
   output$knn_plot <- renderPlotly({
+    refresh_count()  # Force re-render on refresh
     req(has_run())
     req(input$analysis_type == "knn")
     req(knn_result())
@@ -335,6 +362,7 @@ server <- function(input, output, session) {
 
   # kNN table
   output$knn_table <- renderTable({
+    refresh_count()  # Force re-render on refresh
     req(has_run())
     req(input$analysis_type == "knn")
     req(knn_result())

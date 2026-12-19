@@ -98,63 +98,91 @@ format:
             createThemeSwitcher();
           }
 
-          // === ShinyLive viewer resize ===
-          // The shinylive viewer is created dynamically by JS.
-          // Use MutationObserver to detect it and make it vertically resizable.
-          function makeShinyliveResizable() {
-            // Find all potential shinylive viewer containers
-            const selectors = [
-              'div[class*="shinylive-container"]',
-              'div[class*="shinylive-viewer"]',
-              'div[class*="shinylive-app"]',
-              '.shinylive-container',
-              'div[data-shinylive]',
-              'iframe[src*="shinylive"]'
-            ];
-            selectors.forEach(function(sel) {
-              document.querySelectorAll(sel).forEach(function(el) {
-                if (el.dataset.resizableApplied) return;
-                el.dataset.resizableApplied = 'true';
-                el.style.resize = 'vertical';
-                el.style.overflow = 'auto';
-                el.style.minHeight = '400px';
-                el.style.maxHeight = '90vh';
-                el.style.borderBottom = '3px solid var(--accent5, #414868)';
-              });
-            });
-
-            // Also try to find the parent of any iframe inside a shinylive block
-            document.querySelectorAll('pre.shinylive-r, pre.shinylive-python').forEach(function(pre) {
-              const container = pre.closest('div') || pre.parentElement;
-              if (container && !container.dataset.resizableApplied) {
-                container.dataset.resizableApplied = 'true';
-                container.style.resize = 'vertical';
-                container.style.overflow = 'auto';
-                container.style.minHeight = '400px';
-                container.style.maxHeight = '90vh';
+          // === ShinyLive viewer height controls ===
+          // Add +/- buttons below each shinylive viewer to adjust height.
+          // More reliable than CSS resize since shinylive uses iframes/shadow DOM.
+          function addHeightControls() {
+            // Find all shinylive code blocks and their containers
+            document.querySelectorAll('pre.shinylive-r, pre.shinylive-python, div[class*="shinylive"]').forEach(function(el) {
+              // Find the actual viewer container (parent or sibling)
+              let container = el;
+              // Walk up to find a reasonable container
+              while (container.parentElement && container.parentElement.tagName !== 'BODY' &&
+                     container.offsetHeight < 200) {
+                container = container.parentElement;
               }
+
+              // Check if controls already added
+              if (container.dataset.heightControlsAdded) return;
+              container.dataset.heightControlsAdded = 'true';
+
+              // Create control bar
+              const controls = document.createElement('div');
+              controls.className = 'shinylive-height-controls';
+              controls.style.cssText = 'display:flex;justify-content:center;gap:8px;padding:6px;background:var(--bg-alt,#1f2335);border-top:1px solid var(--accent5,#414868);';
+
+              const btnStyle = 'background:var(--bg,#1a1b26);color:var(--fg,#c0caf5);border:1px solid var(--accent5,#414868);border-radius:4px;padding:4px 12px;cursor:pointer;font-size:14px;';
+
+              const decBtn = document.createElement('button');
+              decBtn.textContent = '− Height';
+              decBtn.style.cssText = btnStyle;
+
+              const incBtn = document.createElement('button');
+              incBtn.textContent = '+ Height';
+              incBtn.style.cssText = btnStyle;
+
+              const label = document.createElement('span');
+              label.style.cssText = 'color:var(--fg,#c0caf5);font-size:12px;align-self:center;min-width:60px;text-align:center;';
+              label.textContent = container.offsetHeight + 'px';
+
+              function updateLabel() {
+                label.textContent = container.offsetHeight + 'px';
+              }
+
+              decBtn.addEventListener('click', function() {
+                const h = Math.max(300, container.offsetHeight - 100);
+                container.style.height = h + 'px';
+                container.style.minHeight = h + 'px';
+                updateLabel();
+              });
+
+              incBtn.addEventListener('click', function() {
+                const h = Math.min(window.innerHeight * 0.95, container.offsetHeight + 100);
+                container.style.height = h + 'px';
+                container.style.minHeight = h + 'px';
+                updateLabel();
+              });
+
+              controls.appendChild(decBtn);
+              controls.appendChild(label);
+              controls.appendChild(incBtn);
+
+              // Insert after the container
+              container.parentElement.insertBefore(controls, container.nextSibling);
             });
           }
 
           // Run on load and observe for dynamically added viewers
           if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', function() {
-              makeShinyliveResizable();
-              const observer = new MutationObserver(function(mutations) {
-                makeShinyliveResizable();
+              setTimeout(addHeightControls, 2000);
+              setTimeout(addHeightControls, 5000);
+              const observer = new MutationObserver(function() {
+                setTimeout(addHeightControls, 500);
               });
               observer.observe(document.body, { childList: true, subtree: true });
             });
           } else {
-            makeShinyliveResizable();
-            const observer = new MutationObserver(function(mutations) {
-              makeShinyliveResizable();
+            setTimeout(addHeightControls, 2000);
+            setTimeout(addHeightControls, 5000);
+            const observer = new MutationObserver(function() {
+              setTimeout(addHeightControls, 500);
             });
             observer.observe(document.body, { childList: true, subtree: true });
           }
           })();
           </script>
-    toc: true
+    toc: false
     toc-depth: 3
     code-fold: false
     code-tools: false
