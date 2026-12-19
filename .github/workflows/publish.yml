@@ -32,11 +32,13 @@ jobs:
           r-version: release
 
       - name: Install shinylive R package
-        run: |
-          Rscript -e 'install.packages("shinylive", repos = "https://cloud.r-project.org")'
-        # The shinylive R package is needed at BUILD time by the Quarto
-        # extension to serialize app data. The app itself runs in the
-        # browser via WebAssembly.
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: |
+            shinylive
+        # Uses Posit Package Manager (P3M) binary packages for Ubuntu,
+        # avoiding the need for system libraries (libcurl, openssl, etc.)
+        # that CRAN source packages require.
 
       # NOTE: The shinylive Quarto extension is vendored in _extensions/
       # with local patches for Quarto 1.11 compat (see PATCHES.md).
