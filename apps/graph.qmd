@@ -266,16 +266,11 @@ g25_knn <- function(mat, k) {
     if (!is.null(result)) return(result)
   }
   
-  # Fallback: base R implementation
+  # Fallback: base R implementation (vectorized with apply)
   d <- as.matrix(dist(mat))
-  ids <- matrix(0L, nrow = n, ncol = k)
-  dists <- matrix(0, nrow = n, ncol = k)
-  for (i in seq_len(n)) {
-    ord <- order(d[i, ])
-    ord <- ord[ord != i][seq_len(k)]
-    ids[i, ] <- ord
-    dists[i, ] <- d[i, ord]
-  }
+  diag(d) <- Inf  # exclude self
+  ids <- t(apply(d, 1, function(row) order(row)[seq_len(k)]))
+  dists <- t(apply(d, 1, function(row) sort(row)[seq_len(k)]))
   list(id = ids, dist = dists)
 }
 
@@ -543,11 +538,13 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0) {
   # Build plotly dendrogram
   p <- plotly::plot_ly()
   
-  # Add segments
-  for (i in seq_len(nrow(segments))) {
+  # Add all segments as a SINGLE trace using NA separators.
+  # Looping with add_lines per segment is O(n²) — each %>% copies the plot.
+  if (nrow(segments) > 0) {
+    seg_x <- as.vector(rbind(segments$x, segments$xend, NA))
+    seg_y <- as.vector(rbind(segments$y, segments$yend, NA))
     p <- p %>% plotly::add_lines(
-      x = c(segments$x[i], segments$xend[i]),
-      y = c(segments$y[i], segments$yend[i]),
+      x = seg_x, y = seg_y,
       line = list(color = th$fg, width = 1.5),
       showlegend = FALSE,
       hoverinfo = "skip"
@@ -669,18 +666,29 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
   # Build plot
   p <- plotly::plot_ly()
   
-  # Add edges
-  for (i in seq_len(nrow(edge_df))) {
-    p <- p %>% plotly::add_lines(
-      x = c(edge_df$x0[i], edge_df$x1[i], NA),
-      y = c(edge_df$y0[i], edge_df$y1[i], NA),
-      line = list(
-        color = th$bg_alt,
-        width = max(0.5, 3 - edge_df$distance[i] * 2)
-      ),
-      showlegend = FALSE,
-      hoverinfo = "skip"
+  # Add edges grouped into 3 width buckets (one trace per bucket).
+  # Looping per-edge is O(n²) — each %>% copies the entire plot object.
+  if (nrow(edge_df) > 0) {
+    edge_df$width_bucket <- cut(
+      edge_df$distance,
+      breaks = c(-Inf, 0.25, 0.5, Inf),
+      labels = c(2.5, 1.5, 0.5)
     )
+    for (bucket in levels(edge_df$width_bucket)) {
+      bucket_edges <- edge_df[edge_df$width_bucket == bucket, ]
+      if (nrow(bucket_edges) == 0) next
+      ex <- as.vector(rbind(bucket_edges$x0, bucket_edges$x1, NA))
+      ey <- as.vector(rbind(bucket_edges$y0, bucket_edges$y1, NA))
+      p <- p %>% plotly::add_lines(
+        x = ex, y = ey,
+        line = list(
+          color = th$bg_alt,
+          width = as.numeric(as.character(bucket))
+        ),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
   }
   
   # Add nodes
