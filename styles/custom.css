@@ -304,8 +304,8 @@ body.nav-fixed {
 /* === ShinyLive viewer: fixed height === */
 .shinylive-wrapper {
   overflow: hidden !important;
-  height: 800px !important;
-  min-height: 800px !important;
+  height: 1920px !important;
+  min-height: 1920px !important;
   display: block !important;
   width: 100% !important;
   border: 1px solid var(--accent5, #414868) !important;
