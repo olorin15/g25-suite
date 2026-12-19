@@ -302,6 +302,8 @@ body.nav-fixed {
 }
 
 /* === ShinyLive viewer: fixed height === */
+/* DOM chain: .shinylive-wrapper > .shinylive-container.viewer > .shinylive-viewer > iframe.app-frame
+   Set explicit heights at every level to bypass percentage-chain issues. */
 .shinylive-wrapper {
   overflow: hidden !important;
   height: 1920px !important;
@@ -314,8 +316,20 @@ body.nav-fixed {
   margin: 1rem 0 !important;
 }
 
-/* Make the inner container fill the wrapper */
 .shinylive-wrapper .shinylive-container {
-  height: 100% !important;
+  height: 1920px !important;
   min-height: 0 !important;
+}
+
+.shinylive-wrapper .shinylive-viewer {
+  height: 1920px !important;
+  min-height: 0 !important;
+}
+
+.shinylive-wrapper .shinylive-viewer iframe.app-frame {
+  height: 1920px !important;
+  min-height: 0 !important;
+  flex: none !important;
+  width: 100% !important;
+  display: block !important;
 }
