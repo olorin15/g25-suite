@@ -29,23 +29,6 @@ website:
     right:
       - icon: github
         href: https://github.com/timpiatenko/g25-suite
-  sidebar:
-    - contents:
-        - href: index.qmd
-          text: Home
-        - href: about.qmd
-          text: Getting Started
-        - section: Applications
-          contents:
-            - href: apps/explore.qmd
-              text: G25 Explore
-            - href: apps/cluster.qmd
-              text: G25 Cluster
-            - href: apps/graph.qmd
-              text: G25 Graph
-            - href: apps/predict.qmd
-              text: G25 Predict
-
 format:
   html:
     theme:
