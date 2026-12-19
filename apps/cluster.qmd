@@ -3,6 +3,7 @@ title: "G25 Cluster"
 subtitle: "Hierarchical Clustering"
 page-layout: full
 sidebar: false
+toc: false
 filters:
   - shinylive
 ---
@@ -351,7 +352,11 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
       y = -0.15
     ),
     margin = list(l = 60, r = 30, t = 60, b = 80),
-    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+    hoverlabel = list(
+      bgcolor = th$bg,
+      bordercolor = th$colors[5],
+      font = list(color = th$fg, size = 13, family = "monospace")
+    )
   ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -415,7 +420,12 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
       plot_bgcolor = th$bg,
       font = list(color = th$fg),
       showlegend = FALSE,
-      margin = list(l = 200, r = 50, t = 60, b = 50)
+      margin = list(l = 200, r = 50, t = 60, b = 50),
+      hoverlabel = list(
+        bgcolor = th$bg,
+        bordercolor = th$colors[5],
+        font = list(color = th$fg, size = 13, family = "monospace")
+      )
     ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -516,7 +526,11 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0) {
     font = list(color = th$fg),
     showlegend = FALSE,
     margin = list(l = 60, r = 30, t = 60, b = 150),
-    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+    hoverlabel = list(
+      bgcolor = th$bg,
+      bordercolor = th$colors[5],
+      font = list(color = th$fg, size = 13, family = "monospace")
+    )
   ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -628,7 +642,11 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
       bgcolor = "rgba(0,0,0,0)"
     ),
     margin = list(l = 20, r = 20, t = 60, b = 20),
-    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+    hoverlabel = list(
+      bgcolor = th$bg,
+      bordercolor = th$colors[5],
+      font = list(color = th$fg, size = 13, family = "monospace")
+    )
   ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -691,7 +709,12 @@ g25_plot_predictions <- function(predictions, sample_name,
       plot_bgcolor = th$bg,
       font = list(color = th$fg),
       showlegend = FALSE,
-      margin = list(l = 200, r = 50, t = 60, b = 50)
+      margin = list(l = 200, r = 50, t = 60, b = 50),
+      hoverlabel = list(
+        bgcolor = th$bg,
+        bordercolor = th$colors[5],
+        font = list(color = th$fg, size = 13, family = "monospace")
+      )
     ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -796,7 +819,12 @@ ui <- page_fillable(
       sliderInput("n_clusters", "Highlight Clusters (k)",
                   min = 0, max = 15, value = 5,
                   ticks = FALSE),
-      
+
+      hr(),
+      actionButton("run_btn", "Run Clustering",
+                   icon = icon("play"),
+                   class = "btn-primary w-100"),
+
       hr(),
       h5("Appearance"),
       selectInput("theme", "Color Theme",
@@ -845,10 +873,10 @@ server <- function(input, output, session) {
     }
   })
   
-  hc_result <- reactive({
+  hc_result <- eventReactive(input$run_btn, {
     req(dataset())
     mat <- g25_to_matrix(dataset())
-    
+
     tryCatch({
       d <- dist(mat, method = input$dist_method)
       hclust(d, method = input$method)
@@ -857,12 +885,17 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
   cluster_assignments <- reactive({
     req(hc_result())
     req(dataset())
     req(input$n_clusters > 0)
-    
+
     clusters <- cutree(hc_result(), k = input$n_clusters)
     data.frame(
       sample = names(clusters),
@@ -870,15 +903,22 @@ server <- function(input, output, session) {
       stringsAsFactors = FALSE
     )
   })
-  
+
   output$main_output <- renderUI({
     req(dataset())
+
+    if (!has_run()) {
+      return(div(class = "alert alert-secondary",
+                 icon("play-circle"),
+                 " Click 'Run Clustering' to generate the dendrogram."))
+    }
+
     req(hc_result())
-    
+
     tagList(
       h4("Hierarchical Clustering Dendrogram"),
       plotlyOutput("dendro_plot", height = "600px"),
-      
+
       conditionalPanel(
         condition = "input.n_clusters > 0",
         hr(),

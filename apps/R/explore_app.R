@@ -1,5 +1,4 @@
 # G25 Explore App - PCA + kNN
-# This file is included via ## file: app.R in explore.qmd
 
 library(shiny)
 library(bslib)
@@ -19,42 +18,47 @@ ui <- page_fillable(
     base_font = font_collection("-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"),
     code_font = font_collection("SF Mono", "Fira Code", "JetBrains Mono", "Menlo", "Consolas", "monospace")
   ),
-  
+
   layout_sidebar(
     sidebar = sidebar(
       title = "Settings",
       width = 300,
-      
+
       h5("Data Upload"),
-      fileInput("ref_file", 
+      fileInput("ref_file",
                 "Reference Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload reference G25 file"),
-      fileInput("target_file", 
+      fileInput("target_file",
                 "Target Samples (optional)",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload your G25 file"),
-      
+
       hr(),
       h5("Analysis"),
-      radioButtons("analysis_type", 
+      radioButtons("analysis_type",
                    "Analysis Type",
                    choices = c("PCA" = "pca", "kNN" = "knn"),
                    selected = "pca"),
-      
+
       conditionalPanel(
         condition = "input.analysis_type == 'pca'",
         sliderInput("pc_x", "X-axis PC", min = 1, max = 10, value = 1),
         sliderInput("pc_y", "Y-axis PC", min = 1, max = 10, value = 2),
         checkboxInput("show_labels", "Show sample labels", value = FALSE)
       ),
-      
+
       conditionalPanel(
         condition = "input.analysis_type == 'knn'",
         selectInput("knn_target", "Target Sample", choices = NULL),
         sliderInput("knn_k", "Number of neighbors", min = 5, max = 50, value = 15)
       ),
-      
+
+      hr(),
+      actionButton("run_btn", "Run Analysis",
+                   icon = icon("play"),
+                   class = "btn-primary w-100"),
+
       hr(),
       h5("Appearance"),
       selectInput("theme", "Color Theme",
@@ -65,7 +69,7 @@ ui <- page_fillable(
                               "Material" = "material"),
                   selected = "kanagawa")
     ),
-    
+
     div(
       class = "p-3",
       uiOutput("status"),
@@ -75,7 +79,7 @@ ui <- page_fillable(
 )
 
 server <- function(input, output, session) {
-  
+
   # Reactive: parsed reference data
   ref_data <- reactive({
     req(input$ref_file)
@@ -92,7 +96,7 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
   # Reactive: parsed target data
   target_data <- reactive({
     req(input$target_file)
@@ -109,7 +113,7 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
   # Status message
   output$status <- renderUI({
     if (is.null(ref_data())) {
@@ -124,16 +128,16 @@ server <- function(input, output, session) {
           if (n_target > 0) sprintf(" and %d target samples", n_target) else "")
     }
   })
-  
+
   # Update kNN target choices when data changes
   observe({
     req(target_data())
     choices <- target_data()$sample
     updateSelectInput(session, "knn_target", choices = choices)
   })
-  
-  # PCA analysis
-  pca_result <- reactive({
+
+  # PCA analysis — triggered by Run button
+  pca_result <- eventReactive(input$run_btn, {
     req(ref_data())
     req(input$analysis_type == "pca")
     mat <- g25_to_matrix(ref_data())
@@ -144,39 +148,35 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
-  # kNN analysis
-  knn_result <- reactive({
+
+  # kNN analysis — triggered by Run button
+  knn_result <- eventReactive(input$run_btn, {
     req(ref_data())
     req(target_data())
     req(input$analysis_type == "knn")
-    
+
     ref_mat <- g25_to_matrix(ref_data())
     target_mat <- g25_to_matrix(target_data())
-    
+
     tryCatch({
-      # Combine for kNN
       combined <- rbind(ref_mat, target_mat)
       nn <- dbscan::kNN(combined, k = min(input$knn_k + 1, nrow(combined) - 1))
-      
-      # Extract results for target samples only
+
       n_ref <- nrow(ref_mat)
       target_indices <- (n_ref + 1):nrow(combined)
-      
+
       results <- data.frame()
       for (i in seq_along(target_indices)) {
         idx <- target_indices[i]
         neighbors <- nn$id[idx, ]
         distances <- nn$dist[idx, ]
-        
-        # Remove self (distance 0)
+
         keep <- distances > 0
         neighbors <- neighbors[keep]
         distances <- distances[keep]
-        
-        # Map indices to names
+
         neighbor_names <- rownames(combined)[neighbors]
-        
+
         results <- rbind(results, data.frame(
           target = rownames(combined)[idx],
           neighbor = neighbor_names,
@@ -190,11 +190,23 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
+  # Track whether analysis has been run
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
   # Main output
   output$main_output <- renderUI({
     req(ref_data())
-    
+
+    if (!has_run()) {
+      return(div(class = "alert alert-secondary",
+                 icon("play-circle"),
+                 " Click 'Run Analysis' to generate results."))
+    }
+
     if (input$analysis_type == "pca") {
       req(pca_result())
       tagList(
@@ -216,7 +228,7 @@ server <- function(input, output, session) {
       )
     }
   })
-  
+
   # PCA plot
   output$pca_plot <- renderPlotly({
     req(pca_result())
@@ -230,35 +242,46 @@ server <- function(input, output, session) {
       show_labels = input$show_labels
     )
   })
-  
-  # Variance explained plot
+
+  # Variance explained plot — fixed PC ordering
   output$variance_plot <- renderPlotly({
     req(pca_result())
     th <- g25_get_theme(input$theme)
-    
+
     var_exp <- summary(pca_result())$importance[2, 1:10] * 100
-    
+    pc_labels <- paste0("PC", 1:10)
+
     plot_ly(
-      x = paste0("PC", 1:10),
+      x = pc_labels,
       y = var_exp,
       type = "bar",
-      marker = list(color = th$colors[5])
+      marker = list(color = th$colors[5]),
+      hovertemplate = paste0("<b>%{x}</b><br>Variance: %{y:.2f}%<extra></extra>")
     ) %>%
       layout(
-        xaxis = list(title = "Principal Component",
-                     tickfont = list(color = th$fg),
-                     titlefont = list(color = th$fg)),
-        yaxis = list(title = "Variance Explained (%)",
-                     tickfont = list(color = th$fg),
-                     titlefont = list(color = th$fg),
-                     gridcolor = th$bg_alt),
+        xaxis = list(
+          title = list(text = "Principal Component", font = list(color = th$fg)),
+          tickfont = list(color = th$fg),
+          categoryorder = "array",
+          categoryarray = pc_labels
+        ),
+        yaxis = list(
+          title = list(text = "Variance Explained (%)", font = list(color = th$fg)),
+          tickfont = list(color = th$fg),
+          gridcolor = th$bg_alt
+        ),
         paper_bgcolor = th$bg,
         plot_bgcolor = th$bg,
         font = list(color = th$fg),
-        margin = list(l = 60, r = 30, t = 30, b = 50)
+        margin = list(l = 60, r = 30, t = 30, b = 50),
+        hoverlabel = list(
+          bgcolor = th$bg,
+          bordercolor = th$colors[5],
+          font = list(color = th$fg, size = 13, family = "monospace")
+        )
       )
   })
-  
+
   # kNN plot
   output$knn_plot <- renderPlotly({
     req(knn_result())
@@ -270,12 +293,12 @@ server <- function(input, output, session) {
       top_n = input$knn_k
     )
   })
-  
+
   # kNN table
   output$knn_table <- renderTable({
     req(knn_result())
     req(input$knn_target)
-    
+
     df <- knn_result()[knn_result()$target == input$knn_target, ]
     df <- df[order(df$distance), ]
     df$distance <- round(df$distance, 4)

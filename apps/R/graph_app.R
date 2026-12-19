@@ -45,7 +45,12 @@ ui <- page_fillable(
       
       sliderInput("edge_threshold", "Max edge distance",
                   min = 0, max = 1, value = 0.5, step = 0.05),
-      
+
+      hr(),
+      actionButton("run_btn", "Build Network",
+                   icon = icon("play"),
+                   class = "btn-primary w-100"),
+
       hr(),
       h5("Appearance"),
       selectInput("theme", "Color Theme",
@@ -94,22 +99,22 @@ server <- function(input, output, session) {
     }
   })
   
-  graph_data <- reactive({
+  graph_data <- eventReactive(input$run_btn, {
     req(dataset())
-    
+
     mat <- g25_to_matrix(dataset())
     n <- nrow(mat)
     k <- min(input$k_neighbors, n - 1)
-    
+
     tryCatch({
       nn <- dbscan::kNN(mat, k = k)
-      
+
       edges <- data.frame()
       for (i in seq_len(n)) {
         for (j in seq_len(k)) {
           neighbor_idx <- nn$id[i, j]
           dist <- nn$dist[i, j]
-          
+
           if (neighbor_idx != i && dist <= input$edge_threshold) {
             edges <- rbind(edges, data.frame(
               from = rownames(mat)[i],
@@ -120,31 +125,43 @@ server <- function(input, output, session) {
           }
         }
       }
-      
+
       # Remove duplicate edges (undirected)
       edges$edge_id <- apply(edges[, c("from", "to")], 1, function(x) {
         paste(sort(x), collapse = "|")
       })
       edges <- edges[!duplicated(edges$edge_id), ]
       edges$edge_id <- NULL
-      
+
       nodes <- data.frame(id = rownames(mat), stringsAsFactors = FALSE)
-      
+
       list(edges = edges, nodes = nodes)
     }, error = function(e) {
       showNotification(paste("Graph error:", e$message), type = "error")
       NULL
     })
   })
-  
+
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
   output$main_output <- renderUI({
     req(dataset())
+
+    if (!has_run()) {
+      return(div(class = "alert alert-secondary",
+                 icon("play-circle"),
+                 " Click 'Build Network' to generate the graph."))
+    }
+
     req(graph_data())
-    
+
     gd <- graph_data()
     n_nodes <- nrow(gd$nodes)
     n_edges <- nrow(gd$edges)
-    
+
     tagList(
       div(class = "alert alert-secondary",
           sprintf("Network: %d nodes, %d edges", n_nodes, n_edges)),

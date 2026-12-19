@@ -328,7 +328,11 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
       y = -0.15
     ),
     margin = list(l = 60, r = 30, t = 60, b = 80),
-    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+    hoverlabel = list(
+      bgcolor = th$bg,
+      bordercolor = th$colors[5],
+      font = list(color = th$fg, size = 13, family = "monospace")
+    )
   ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -392,7 +396,12 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
       plot_bgcolor = th$bg,
       font = list(color = th$fg),
       showlegend = FALSE,
-      margin = list(l = 200, r = 50, t = 60, b = 50)
+      margin = list(l = 200, r = 50, t = 60, b = 50),
+      hoverlabel = list(
+        bgcolor = th$bg,
+        bordercolor = th$colors[5],
+        font = list(color = th$fg, size = 13, family = "monospace")
+      )
     ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -493,7 +502,11 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0) {
     font = list(color = th$fg),
     showlegend = FALSE,
     margin = list(l = 60, r = 30, t = 60, b = 150),
-    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+    hoverlabel = list(
+      bgcolor = th$bg,
+      bordercolor = th$colors[5],
+      font = list(color = th$fg, size = 13, family = "monospace")
+    )
   ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -605,7 +618,11 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
       bgcolor = "rgba(0,0,0,0)"
     ),
     margin = list(l = 20, r = 20, t = 60, b = 20),
-    hoverlabel = list(bgcolor = th$bg_alt, font = list(color = th$fg))
+    hoverlabel = list(
+      bgcolor = th$bg,
+      bordercolor = th$colors[5],
+      font = list(color = th$fg, size = 13, family = "monospace")
+    )
   ) %>%
     plotly::config(
       displayModeBar = TRUE,
@@ -668,7 +685,12 @@ g25_plot_predictions <- function(predictions, sample_name,
       plot_bgcolor = th$bg,
       font = list(color = th$fg),
       showlegend = FALSE,
-      margin = list(l = 200, r = 50, t = 60, b = 50)
+      margin = list(l = 200, r = 50, t = 60, b = 50),
+      hoverlabel = list(
+        bgcolor = th$bg,
+        bordercolor = th$colors[5],
+        font = list(color = th$fg, size = 13, family = "monospace")
+      )
     ) %>%
     plotly::config(
       displayModeBar = TRUE,

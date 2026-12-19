@@ -53,7 +53,12 @@ ui <- page_fillable(
       sliderInput("n_clusters", "Highlight Clusters (k)",
                   min = 0, max = 15, value = 5,
                   ticks = FALSE),
-      
+
+      hr(),
+      actionButton("run_btn", "Run Clustering",
+                   icon = icon("play"),
+                   class = "btn-primary w-100"),
+
       hr(),
       h5("Appearance"),
       selectInput("theme", "Color Theme",
@@ -102,10 +107,10 @@ server <- function(input, output, session) {
     }
   })
   
-  hc_result <- reactive({
+  hc_result <- eventReactive(input$run_btn, {
     req(dataset())
     mat <- g25_to_matrix(dataset())
-    
+
     tryCatch({
       d <- dist(mat, method = input$dist_method)
       hclust(d, method = input$method)
@@ -114,12 +119,17 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
   cluster_assignments <- reactive({
     req(hc_result())
     req(dataset())
     req(input$n_clusters > 0)
-    
+
     clusters <- cutree(hc_result(), k = input$n_clusters)
     data.frame(
       sample = names(clusters),
@@ -127,15 +137,22 @@ server <- function(input, output, session) {
       stringsAsFactors = FALSE
     )
   })
-  
+
   output$main_output <- renderUI({
     req(dataset())
+
+    if (!has_run()) {
+      return(div(class = "alert alert-secondary",
+                 icon("play-circle"),
+                 " Click 'Run Clustering' to generate the dendrogram."))
+    }
+
     req(hc_result())
-    
+
     tagList(
       h4("Hierarchical Clustering Dendrogram"),
       plotlyOutput("dendro_plot", height = "600px"),
-      
+
       conditionalPanel(
         condition = "input.n_clusters > 0",
         hr(),

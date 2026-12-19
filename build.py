@@ -29,6 +29,7 @@ title: "{title}"
 subtitle: "{subtitle}"
 page-layout: full
 sidebar: false
+toc: false
 filters:
   - shinylive
 ---
