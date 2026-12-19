@@ -510,14 +510,17 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
 #' @param df Original data frame
 #' @param theme_name Color theme name
 #' @param k Number of clusters to highlight (0 = no highlighting)
+#' @param polar If TRUE (default), render as circular/polar dendrogram.
+#'   If FALSE, render as horizontal linear dendrogram.
 #' @return Plotly object
-g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0) {
+g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
+                                 polar = TRUE) {
   th <- g25_get_theme(theme_name)
   
   # Convert hclust to dendrogram
   dend <- as.dendrogram(hc_result)
   
-  # Get dendrogram data for plotly
+  # Get dendrogram data
   dend_data <- ggdendro::dendro_data(dend, type = "rectangle")
   
   # Segment data for lines
@@ -536,80 +539,195 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0) {
     colors <- th$colors[1]
   }
   
-  # Build plotly dendrogram
-  p <- plotly::plot_ly()
+  label_colors <- if (k > 0) colors[as.numeric(labels$cluster)] else rep(th$colors[1], nrow(labels))
   
-  # Add all segments as a SINGLE trace using NA separators.
-  # Looping with add_lines per segment is O(n²) — each %>% copies the plot.
-  if (nrow(segments) > 0) {
-    seg_x <- as.vector(rbind(segments$x, segments$xend, NA))
-    seg_y <- as.vector(rbind(segments$y, segments$yend, NA))
-    p <- p %>% plotly::add_lines(
-      x = seg_x, y = seg_y,
-      line = list(color = th$fg, width = 1.5),
+  if (polar) {
+    # ================================================================
+    # POLAR / CIRCULAR MODE
+    # Transform rectangular dendrogram coords to polar:
+    #   angle = normalized x position around the circle
+    #   radius = max_y - y (leaves at outer edge, root at center)
+    # ================================================================
+    
+    x_min <- min(c(segments$x, segments$xend, labels$x), na.rm = TRUE)
+    x_max <- max(c(segments$x, segments$xend, labels$x), na.rm = TRUE)
+    y_max <- max(c(segments$y, segments$yend), na.rm = TRUE)
+    x_range <- x_max - x_min
+    if (x_range == 0) x_range <- 1
+    
+    # Transform a single (x, y) point to polar Cartesian coords
+    to_polar <- function(px, py) {
+      angle <- (px - x_min) / x_range * 2 * pi - pi / 2  # start from top
+      radius <- y_max - py
+      list(
+        x = radius * cos(angle),
+        y = radius * sin(angle),
+        angle = angle,
+        radius = radius
+      )
+    }
+    
+    # Transform segments
+    seg_start <- to_polar(segments$x, segments$y)
+    seg_end <- to_polar(segments$xend, segments$yend)
+    
+    seg_x <- as.vector(rbind(seg_start$x, seg_end$x, NA))
+    seg_y <- as.vector(rbind(seg_start$y, seg_end$y, NA))
+    
+    # Transform label positions — place slightly outside the outer edge
+    label_polar <- to_polar(labels$x, labels$y)
+    label_radius_pad <- y_max * 0.08
+    label_x <- (label_polar$radius + label_radius_pad) * cos(label_polar$angle)
+    label_y <- (label_polar$radius + label_radius_pad) * sin(label_polar$angle)
+    
+    # Text rotation: radial (pointing outward from center)
+    # Convert angle to degrees for plotly textangle
+    label_angle_deg <- label_polar$angle * 180 / pi
+    # Flip text on the left half so it's always readable
+    label_angle_deg <- ifelse(label_angle_deg > 90 & label_angle_deg < 270,
+                              label_angle_deg + 180,
+                              label_angle_deg)
+    
+    p <- plotly::plot_ly()
+    
+    # Segments as single trace
+    if (nrow(segments) > 0) {
+      p <- p %>% plotly::add_lines(
+        x = seg_x, y = seg_y,
+        line = list(color = th$fg, width = 1.2),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
+    
+    # Label markers at leaf positions
+    leaf_polar <- to_polar(labels$x, labels$y)
+    p <- p %>% plotly::add_markers(
+      x = leaf_polar$x, y = leaf_polar$y,
+      text = labels$label,
+      hovertemplate = "<b>%{text}</b><extra></extra>",
+      marker = list(
+        color = label_colors,
+        size = 6
+      ),
+      showlegend = FALSE
+    )
+    
+    # Label text — rotated radially
+    for (i in seq_len(nrow(labels))) {
+      p <- p %>% plotly::add_annotations(
+        x = label_x[i], y = label_y[i],
+        text = labels$label[i],
+        showarrow = FALSE,
+        textangle = -label_angle_deg[i],
+        font = list(color = label_colors[i], size = 10),
+        xanchor = if (cos(label_polar$angle[i]) >= 0) "left" else "right",
+        yanchor = "middle"
+      )
+    }
+    
+    # Square aspect ratio for circular plot
+    axis_hidden <- list(
+      showgrid = FALSE, zeroline = FALSE, showticklabels = FALSE,
+      showline = FALSE
+    )
+    
+    p <- p %>% plotly::layout(
+      title = list(text = "Hierarchical Clustering (Polar)",
+                   font = list(color = th$fg, size = 18)),
+      xaxis = axis_hidden,
+      yaxis = c(axis_hidden, list(scaleanchor = "x", scaleratio = 1)),
+      paper_bgcolor = th$bg,
+      plot_bgcolor = th$bg,
+      font = list(color = th$fg),
+      showlegend = FALSE,
+      margin = list(l = 40, r = 40, t = 60, b = 40),
+      hoverlabel = list(
+        bgcolor = th$bg,
+        bordercolor = th$colors[5],
+        font = list(color = th$fg, size = 13, family = "monospace")
+      )
+    )
+    
+  } else {
+    # ================================================================
+    # LINEAR HORIZONTAL MODE (coord_flip equivalent)
+    # Swap x and y: dendrogram grows left-to-right
+    # ================================================================
+    
+    # Segments: swap x/y
+    seg_x <- as.vector(rbind(segments$y, segments$yend, NA))
+    seg_y <- as.vector(rbind(segments$x, segments$xend, NA))
+    
+    p <- plotly::plot_ly()
+    
+    if (nrow(segments) > 0) {
+      p <- p %>% plotly::add_lines(
+        x = seg_x, y = seg_y,
+        line = list(color = th$fg, width = 1.2),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
+    
+    # Label markers at leaf positions (swapped)
+    p <- p %>% plotly::add_markers(
+      x = labels$y, y = labels$x,
+      text = labels$label,
+      hovertemplate = "<b>%{text}</b><extra></extra>",
+      marker = list(
+        color = label_colors,
+        size = 6
+      ),
+      showlegend = FALSE
+    )
+    
+    # Label text to the left of leaves (since tree grows rightward)
+    p <- p %>% plotly::add_text(
+      x = labels$y, y = labels$x,
+      text = labels$label,
+      textposition = "middle left",
+      textfont = list(color = th$fg, size = 9),
       showlegend = FALSE,
       hoverinfo = "skip"
     )
-  }
-  
-  # Add labels as markers
-  p <- p %>% plotly::add_markers(
-    data = labels,
-    x = ~x, y = ~y,
-    text = ~label,
-    hovertemplate = "<b>%{text}</b><extra></extra>",
-    marker = list(
-      color = if (k > 0) colors[as.numeric(labels$cluster)] else th$colors[1],
-      size = 6
-    ),
-    showlegend = FALSE
-  )
-  
-  # Add text labels
-  p <- p %>% plotly::add_text(
-    data = labels,
-    x = ~x, y = ~y,
-    text = ~label,
-    textposition = "bottom center",
-    textfont = list(color = th$fg, size = 9),
-    showlegend = FALSE,
-    hoverinfo = "skip"
-  )
-  
-  p %>% plotly::layout(
-    title = list(text = "Hierarchical Clustering Dendrogram",
-                 font = list(color = th$fg, size = 18)),
-    xaxis = list(
-      title = "",
-      showticklabels = FALSE,
-      showgrid = FALSE,
-      zeroline = FALSE
-    ),
-    yaxis = list(
-      title = list(text = "Height (Distance)", font = list(color = th$fg)),
-      gridcolor = th$bg_alt,
-      tickfont = list(color = th$fg)
-    ),
-    paper_bgcolor = th$bg,
-    plot_bgcolor = th$bg,
-    font = list(color = th$fg),
-    showlegend = FALSE,
-    margin = list(l = 60, r = 30, t = 60, b = 150),
-    hoverlabel = list(
-      bgcolor = th$bg,
-      bordercolor = th$colors[5],
-      font = list(color = th$fg, size = 13, family = "monospace")
-    )
-  ) %>%
-    plotly::config(
-      displayModeBar = TRUE,
-      toImageButtonOptions = list(
-        format = "png",
-        filename = "g25_dendrogram",
-        width = 1400,
-        height = 800
+    
+    p <- p %>% plotly::layout(
+      title = list(text = "Hierarchical Clustering (Linear)",
+                   font = list(color = th$fg, size = 18)),
+      xaxis = list(
+        title = list(text = "Height (Distance)", font = list(color = th$fg)),
+        gridcolor = th$bg_alt,
+        tickfont = list(color = th$fg)
+      ),
+      yaxis = list(
+        title = "",
+        showticklabels = FALSE,
+        showgrid = FALSE,
+        zeroline = FALSE
+      ),
+      paper_bgcolor = th$bg,
+      plot_bgcolor = th$bg,
+      font = list(color = th$fg),
+      showlegend = FALSE,
+      margin = list(l = 200, r = 30, t = 60, b = 50),
+      hoverlabel = list(
+        bgcolor = th$bg,
+        bordercolor = th$colors[5],
+        font = list(color = th$fg, size = 13, family = "monospace")
       )
     )
+  }
+  
+  p %>% plotly::config(
+    displayModeBar = TRUE,
+    toImageButtonOptions = list(
+      format = "png",
+      filename = "g25_dendrogram",
+      width = 1400,
+      height = if (polar) 1400 else 800
+    )
+  )
 }
 
 #' Create an interactive network graph from kNN edges

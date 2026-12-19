@@ -106,6 +106,11 @@ ui <- page_fillable(
                   min = 0, max = 15, value = 5,
                   ticks = FALSE),
 
+      radioButtons("plot_mode", "Plot Orientation",
+                   choices = c("Polar (circular)" = "polar",
+                               "Linear (horizontal)" = "linear"),
+                   selected = "polar"),
+
       hr(),
       actionButton("run_btn", "Run Clustering",
                    icon = icon("play"),
@@ -216,7 +221,8 @@ server <- function(input, output, session) {
       result,
       dataset(),
       theme_name = input$theme,
-      k = input$n_clusters
+      k = input$n_clusters,
+      polar = input$plot_mode == "polar"
     )
   })
 
