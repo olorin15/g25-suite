@@ -1070,12 +1070,13 @@ g25_file_input <- function(input_id, label) {
 }
 
 
-# G25 Predict App - XGBoost Classification
+# G25 Predict App - Ancestry Classification (LDA + kNN)
+# Note: XGBoost cannot run in WebAssembly (requires shared memory).
+# Using LDA (MASS package) and kNN classification instead.
 
 library(shiny)
 library(bslib)
 library(plotly)
-library(xgboost)
 
 # CSS injected INSIDE the shinylive iframe to fix plotly tooltips
 tooltip_css <- tags$style(HTML("
@@ -1166,15 +1167,17 @@ ui <- page_fillable(
                   selectize = FALSE),
 
       hr(),
-      h5("XGBoost Parameters"),
-      sliderInput("nrounds", "Boosting Rounds",
-                  min = 10, max = 200, value = 50),
-      sliderInput("max_depth", "Tree Depth",
-                  min = 2, max = 10, value = 5),
-      sliderInput("eta", "Learning Rate (eta)",
-                  min = 0.01, max = 0.5, value = 0.1, step = 0.01),
-      sliderInput("subsample", "Subsample Ratio",
-                  min = 0.3, max = 1.0, value = 0.7, step = 0.1),
+      h5("Classification Method"),
+      radioButtons("method", "Method",
+                   choices = c("LDA (Linear Discriminant Analysis)" = "lda",
+                               "kNN (k-Nearest Neighbors)" = "knn"),
+                   selected = "lda"),
+
+      conditionalPanel(
+        condition = "input.method == 'knn'",
+        sliderInput("knn_k", "Number of Neighbors (k)",
+                    min = 1, max = 50, value = 15)
+      ),
 
       hr(),
       actionButton("train_btn", "Train & Predict",
@@ -1235,6 +1238,17 @@ server <- function(input, output, session) {
 
       if (nrow(df) < 10) {
         showNotification("Need at least 10 labeled training samples", type = "error")
+        return(NULL)
+      }
+
+      # Check minimum samples per class (LDA needs >= 2 per class)
+      class_counts <- table(df$label)
+      if (any(class_counts < 2)) {
+        bad_classes <- names(class_counts)[class_counts < 2]
+        showNotification(
+          paste("Classes with fewer than 2 samples:", paste(bad_classes, collapse = ", ")),
+          type = "error"
+        )
         return(NULL)
       }
 
@@ -1299,7 +1313,8 @@ server <- function(input, output, session) {
   observeEvent(run_trigger(), {
     if (is.null(train_data()) || is.null(target_data())) return()
 
-    withProgress(message = "Training XGBoost model...", value = 0, {
+    method_name <- if (input$method == "lda") "LDA" else "kNN"
+    withProgress(message = paste("Training", method_name, "model..."), value = 0, {
       result <- tryCatch({
         train_df <- train_data()
         target_df <- target_data()
@@ -1307,44 +1322,77 @@ server <- function(input, output, session) {
         incProgress(0.2, detail = "Preparing data...")
 
         X_train <- g25_to_matrix(train_df)
+        X_target <- g25_to_matrix(target_df)
         labels <- train_df$label
-
         classes <- sort(unique(labels))
-        y_train <- as.numeric(factor(labels, levels = classes)) - 1
         n_classes <- length(classes)
 
-        dtrain <- xgb.DMatrix(data = X_train, label = y_train)
+        if (input$method == "lda") {
+          # ============================================================
+          # LDA (Linear Discriminant Analysis) via MASS
+          # ============================================================
+          incProgress(0.4, detail = "Fitting LDA model...")
 
-        params <- list(
-          objective = "multi:softprob",
-          num_class = n_classes,
-          max_depth = input$max_depth,
-          eta = input$eta,
-          subsample = input$subsample,
-          colsample_bytree = 0.7,
-          eval_metric = "mlogloss"
-        )
+          model <- MASS::lda(x = X_train, grouping = labels)
 
-        incProgress(0.4, detail = "Training model...")
+          incProgress(0.7, detail = "Making predictions...")
 
-        model <- xgb.train(
-          params = params,
-          data = dtrain,
-          nrounds = input$nrounds,
-          verbose = 0
-        )
+          pred <- predict(model, newdata = X_target)
+          pred_matrix <- pred$posterior
+          colnames(pred_matrix) <- model$lev
+          rownames(pred_matrix) <- target_df$sample
 
-        incProgress(0.7, detail = "Making predictions...")
+        } else {
+          # ============================================================
+          # kNN Classification
+          # For each target, find k nearest training neighbors.
+          # Probability = fraction of neighbors in each class.
+          # ============================================================
+          incProgress(0.4, detail = "Computing nearest neighbors...")
 
-        X_target <- g25_to_matrix(target_df)
-        dtarget <- xgb.DMatrix(data = X_target)
+          k <- min(input$knn_k, nrow(X_train))
+          combined <- rbind(X_train, X_target)
+          nn <- g25_knn(combined, k = min(k + 1, nrow(combined) - 1))
 
-        pred_raw <- predict(model, dtarget)
+          n_train <- nrow(X_train)
+          n_target <- nrow(X_target)
+          pred_matrix <- matrix(0, nrow = n_target, ncol = n_classes)
+          colnames(pred_matrix) <- classes
+          rownames(pred_matrix) <- target_df$sample
 
-        pred_matrix <- matrix(pred_raw, ncol = n_classes, byrow = TRUE)
-        colnames(pred_matrix) <- classes
-        rownames(pred_matrix) <- target_df$sample
+          incProgress(0.7, detail = "Computing class probabilities...")
 
+          for (i in seq_len(n_target)) {
+            idx <- n_train + i
+            neighbor_ids <- nn$id[idx, ]
+            neighbor_dists <- nn$dist[idx, ]
+
+            # Keep only training set neighbors (index <= n_train), exclude self
+            keep <- neighbor_ids <= n_train & neighbor_dists > 0
+            neighbor_ids <- neighbor_ids[keep]
+            neighbor_dists <- neighbor_dists[keep]
+
+            if (length(neighbor_ids) == 0) next
+
+            # Take top k
+            top_k <- min(k, length(neighbor_ids))
+            neighbor_ids <- neighbor_ids[seq_len(top_k)]
+            neighbor_dists <- neighbor_dists[seq_len(top_k)]
+
+            # Weight by inverse distance
+            weights <- 1 / (neighbor_dists + 1e-10)
+            neighbor_labels <- labels[neighbor_ids]
+
+            for (j in seq_along(classes)) {
+              cls <- classes[j]
+              pred_matrix[i, j] <- sum(weights[neighbor_labels == cls]) / sum(weights)
+            }
+          }
+        }
+
+        incProgress(0.9, detail = "Formatting results...")
+
+        # Convert matrix to long-format data frame
         predictions <- data.frame()
         for (i in seq_len(nrow(pred_matrix))) {
           for (j in seq_len(ncol(pred_matrix))) {
@@ -1362,7 +1410,7 @@ server <- function(input, output, session) {
         list(
           predictions = predictions,
           classes = classes,
-          model = model
+          method = input$method
         )
       }, error = function(e) {
         showNotification(paste("Training error:", e$message), type = "error")
