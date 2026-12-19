@@ -5,8 +5,8 @@ project:
 website:
   title: "G25 Suite"
   description: "Interactive tools for exploring genetic ancestry data using Global 25 coordinates"
-  site-url: https://timpiatenko.github.io/g25-suite
-  repo-url: https://github.com/timpiatenko/g25-suite
+  site-url: https://olorin15.github.io/g25-suite
+  repo-url: https://github.com/olorin15/g25-suite
   repo-actions: [issue, source]
   navbar:
     background: "#1a1b26"
@@ -28,7 +28,7 @@ website:
             text: "G25 Predict (LDA + kNN)"
     right:
       - icon: github
-        href: https://github.com/timpiatenko/g25-suite
+        href: https://github.com/olorin15/g25-suite
 format:
   html:
     theme:

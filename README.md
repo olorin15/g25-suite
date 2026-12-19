@@ -4,7 +4,7 @@ Interactive, browser-based tools for analyzing genetic ancestry data using **Glo
 
 ## 🌐 Live Demo
 
-**[https://timpiatenko.github.io/g25-suite](https://timpiatenko.github.io/g25-suite)**
+**[https://olorin15.github.io/g25-suite](https://olorin15.github.io/g25-suite)**
 
 ## ✨ Features
 
@@ -29,12 +29,12 @@ All apps support:
 
 ### Usage
 
-1. Visit the [live site](https://timpiatenko.github.io/g25-suite)
+1. Visit the [live site](https://olorin15.github.io/g25-suite)
 2. Choose an app from the navigation
 3. Upload your G25 coordinates file
 4. Explore interactively!
 
-See the [Getting Started guide](https://timpiatenko.github.io/g25-suite/about.html) for detailed instructions.
+See the [Getting Started guide](https://olorin15.github.io/g25-suite/about.html) for detailed instructions.
 
 ## 📁 Project Structure
 
@@ -70,7 +70,7 @@ g25-suite/
 
 ```bash
 # Clone the repository
-git clone https://github.com/timpiatenko/g25-suite.git
+git clone https://github.com/olorin15/g25-suite.git
 cd g25-suite
 
 # Install Quarto (https://quarto.org/docs/get-started/)
@@ -131,9 +131,9 @@ MIT License — feel free to use, modify, and distribute.
 
 ## 📬 Contact
 
-- Blog: [timpiatenko.substack.com](https://timpiatenko.substack.com/s/genetic-genealogy)
-- GitHub: [@timpiatenko](https://github.com/timpiatenko)
+- Blog: [olorin15.substack.com](https://olorin15.substack.com/s/genetic-genealogy)
+- GitHub: [@olorin15](https://github.com/olorin15)
 
 ---
 
-**Original notebooks:** See [genetic-genealogy](https://github.com/timpiatenko/genetic-genealogy) for the original Jupyter notebook versions.
+**Original notebooks:** See [genetic-genealogy](https://github.com/olorin15/genetic-genealogy) for the original Jupyter notebook versions.
