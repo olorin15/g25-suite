@@ -206,8 +206,11 @@ server <- function(input, output, session) {
   })
 
   has_run <- reactiveVal(FALSE)
+  run_trigger <- reactiveVal(0)
+
   observeEvent(input$train_btn, {
     has_run(TRUE)
+    run_trigger(run_trigger() + 1)
   })
 
   output$placeholder <- renderUI({
@@ -218,12 +221,14 @@ server <- function(input, output, session) {
         " Click 'Train & Predict' to begin.")
   })
 
-  model_result <- eventReactive(input$train_btn, {
-    req(train_data())
-    req(target_data())
+  # Model result — computed in observeEvent, stored in reactiveVal
+  model_result_val <- reactiveVal(NULL)
+
+  observeEvent(run_trigger(), {
+    if (is.null(train_data()) || is.null(target_data())) return()
 
     withProgress(message = "Training XGBoost model...", value = 0, {
-      tryCatch({
+      result <- tryCatch({
         train_df <- train_data()
         target_df <- target_data()
 
@@ -291,23 +296,33 @@ server <- function(input, output, session) {
         showNotification(paste("Training error:", e$message), type = "error")
         NULL
       })
+      model_result_val(result)
     })
   })
 
   # Update sample selector when model results are available
   observe({
-    req(model_result())
-    samples <- unique(model_result()$predictions$sample)
-    updateSelectInput(session, "selected_sample", choices = samples)
+    result <- model_result_val()
+    if (!is.null(result)) {
+      samples <- unique(result$predictions$sample)
+      updateSelectInput(session, "selected_sample", choices = samples)
+    }
   })
 
   output$prediction_plot <- renderPlotly({
-    req(has_run())
-    req(model_result())
-    req(input$selected_sample)
+    run_trigger()
+    validate(
+      need(has_run(), "Click 'Train & Predict' to begin."),
+      need(!is.null(train_data()), "Please upload training data."),
+      need(!is.null(target_data()), "Please upload target samples."),
+      need(!is.null(input$selected_sample) && input$selected_sample != "",
+           "Please select a sample to visualize.")
+    )
+    result <- model_result_val()
+    validate(need(!is.null(result), "Model has not been trained yet, or training failed."))
 
     g25_plot_predictions(
-      model_result()$predictions,
+      result$predictions,
       input$selected_sample,
       theme_name = input$theme,
       top_n = 10
@@ -315,18 +330,24 @@ server <- function(input, output, session) {
   })
 
   output$prediction_table <- renderTable({
-    req(has_run())
-    req(model_result())
+    run_trigger()
+    validate(
+      need(has_run(), "Click 'Train & Predict' to begin."),
+      need(!is.null(train_data()), "Please upload training data."),
+      need(!is.null(target_data()), "Please upload target samples.")
+    )
+    result <- model_result_val()
+    validate(need(!is.null(result), "Model has not been trained yet."))
 
-    preds <- model_result()$predictions
+    preds <- result$predictions
 
     # Get top prediction for each sample
     samples <- unique(preds$sample)
-    result <- data.frame()
+    df <- data.frame()
     for (s in samples) {
       s_preds <- preds[preds$sample == s, ]
       best <- s_preds[which.max(s_preds$probability), ]
-      result <- rbind(result, data.frame(
+      df <- rbind(df, data.frame(
         Sample = s,
         `Predicted Class` = best$class,
         Probability = sprintf("%.1f%%", best$probability * 100),
@@ -334,7 +355,7 @@ server <- function(input, output, session) {
         check.names = FALSE
       ))
     }
-    result
+    df
   }, striped = TRUE, hover = TRUE, bordered = TRUE)
 
   output$download_csv <- downloadHandler(
@@ -342,8 +363,9 @@ server <- function(input, output, session) {
       paste0("g25_predictions_", Sys.Date(), ".csv")
     },
     content = function(file) {
-      req(model_result())
-      write.csv(model_result()$predictions, file, row.names = FALSE)
+      result <- model_result_val()
+      req(result)
+      write.csv(result$predictions, file, row.names = FALSE)
     }
   )
 }

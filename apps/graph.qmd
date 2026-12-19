@@ -996,8 +996,11 @@ server <- function(input, output, session) {
   })
 
   has_run <- reactiveVal(FALSE)
+  run_trigger <- reactiveVal(0)
+
   observeEvent(input$run_btn, {
     has_run(TRUE)
+    run_trigger(run_trigger() + 1)
   })
 
   output$placeholder <- renderUI({
@@ -1008,14 +1011,17 @@ server <- function(input, output, session) {
         " Click 'Build Network' to generate the graph.")
   })
 
-  graph_data <- eventReactive(input$run_btn, {
-    req(dataset())
+  # Graph data — computed in observeEvent, stored in reactiveVal
+  graph_data_val <- reactiveVal(NULL)
+
+  observeEvent(run_trigger(), {
+    if (is.null(dataset())) return()
 
     mat <- g25_to_matrix(dataset())
     n <- nrow(mat)
     k <- min(input$k_neighbors, n - 1)
 
-    tryCatch({
+    result <- tryCatch({
       nn <- g25_knn(mat, k = k)
 
       edges <- data.frame()
@@ -1036,11 +1042,13 @@ server <- function(input, output, session) {
       }
 
       # Remove duplicate edges (undirected)
-      edges$edge_id <- apply(edges[, c("from", "to")], 1, function(x) {
-        paste(sort(x), collapse = "|")
-      })
-      edges <- edges[!duplicated(edges$edge_id), ]
-      edges$edge_id <- NULL
+      if (nrow(edges) > 0) {
+        edges$edge_id <- apply(edges[, c("from", "to")], 1, function(x) {
+          paste(sort(x), collapse = "|")
+        })
+        edges <- edges[!duplicated(edges$edge_id), ]
+        edges$edge_id <- NULL
+      }
 
       nodes <- data.frame(id = rownames(mat), stringsAsFactors = FALSE)
 
@@ -1049,21 +1057,26 @@ server <- function(input, output, session) {
       showNotification(paste("Graph error:", e$message), type = "error")
       NULL
     })
+    graph_data_val(result)
   })
 
   output$network_stats <- renderUI({
-    req(has_run())
-    req(graph_data())
-    gd <- graph_data()
+    run_trigger()
+    validate(need(has_run(), ""))
+    gd <- graph_data_val()
+    validate(need(!is.null(gd), ""))
     div(class = "alert alert-secondary",
         sprintf("Network: %d nodes, %d edges", nrow(gd$nodes), nrow(gd$edges)))
   })
 
   output$network_plot <- renderPlotly({
-    req(has_run())
-    req(graph_data())
-
-    gd <- graph_data()
+    run_trigger()
+    validate(
+      need(has_run(), "Click 'Build Network' to generate results."),
+      need(!is.null(dataset()), "Please upload a G25 dataset.")
+    )
+    gd <- graph_data_val()
+    validate(need(!is.null(gd), "Network has not been built yet, or computation failed."))
 
     g25_plot_network(
       edges = gd$edges,
@@ -1074,10 +1087,15 @@ server <- function(input, output, session) {
   })
 
   output$edge_table <- renderTable({
-    req(has_run())
-    req(graph_data())
+    run_trigger()
+    validate(
+      need(has_run(), "Click 'Build Network' to generate results."),
+      need(!is.null(dataset()), "Please upload a G25 dataset.")
+    )
+    gd <- graph_data_val()
+    validate(need(!is.null(gd), "Network has not been built yet."))
 
-    edges <- graph_data()$edges
+    edges <- gd$edges
     edges <- edges[order(edges$distance), ]
     edges$distance <- round(edges$distance, 4)
     colnames(edges) <- c("From", "To", "Distance")

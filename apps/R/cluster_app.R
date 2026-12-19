@@ -171,8 +171,11 @@ server <- function(input, output, session) {
   })
 
   has_run <- reactiveVal(FALSE)
+  run_trigger <- reactiveVal(0)
+
   observeEvent(input$run_btn, {
     has_run(TRUE)
+    run_trigger(run_trigger() + 1)
   })
 
   output$placeholder <- renderUI({
@@ -183,39 +186,34 @@ server <- function(input, output, session) {
         " Click 'Run Clustering' to generate the dendrogram.")
   })
 
-  hc_result <- eventReactive(input$run_btn, {
-    req(dataset())
+  # Clustering result — computed in observeEvent, stored in reactiveVal
+  hc_result_val <- reactiveVal(NULL)
+
+  observeEvent(run_trigger(), {
+    if (is.null(dataset())) return()
     mat <- g25_to_matrix(dataset())
 
-    tryCatch({
+    result <- tryCatch({
       d <- dist(mat, method = input$dist_method)
       hclust(d, method = input$method)
     }, error = function(e) {
       showNotification(paste("Clustering error:", e$message), type = "error")
       NULL
     })
-  })
-
-  cluster_assignments <- reactive({
-    req(hc_result())
-    req(dataset())
-    req(input$n_clusters > 0)
-
-    clusters <- cutree(hc_result(), k = input$n_clusters)
-    data.frame(
-      sample = names(clusters),
-      cluster = as.factor(clusters),
-      stringsAsFactors = FALSE
-    )
+    hc_result_val(result)
   })
 
   output$dendro_plot <- renderPlotly({
-    req(has_run())
-    req(hc_result())
-    req(dataset())
+    run_trigger()  # Dependency: re-render when Run clicked
+    validate(
+      need(has_run(), "Click 'Run Clustering' to generate results."),
+      need(!is.null(dataset()), "Please upload a G25 dataset.")
+    )
+    result <- hc_result_val()
+    validate(need(!is.null(result), "Clustering has not been run yet, or computation failed."))
 
     g25_plot_dendrogram(
-      hc_result(),
+      result,
       dataset(),
       theme_name = input$theme,
       k = input$n_clusters
@@ -223,17 +221,29 @@ server <- function(input, output, session) {
   })
 
   output$cluster_table <- renderTable({
-    req(has_run())
-    req(cluster_assignments())
-    req(dataset())
+    run_trigger()  # Dependency: re-render when Run clicked
+    validate(
+      need(has_run(), "Click 'Run Clustering' to generate results."),
+      need(!is.null(dataset()), "Please upload a G25 dataset."),
+      need(input$n_clusters > 0, "Set Highlight Clusters (k) > 0 to see assignments.")
+    )
+    result <- hc_result_val()
+    validate(need(!is.null(result), "Clustering has not been run yet."))
+
+    clusters <- cutree(result, k = input$n_clusters)
+    assignments <- data.frame(
+      sample = names(clusters),
+      cluster = as.factor(clusters),
+      stringsAsFactors = FALSE
+    )
 
     df <- dataset()
     df$group <- g25_extract_group(df$sample)
 
-    result <- merge(cluster_assignments(), df[, c("sample", "group")], by = "sample")
-    result <- result[order(result$cluster, result$group), ]
-    colnames(result) <- c("Sample", "Cluster", "Population Group")
-    result
+    merged <- merge(assignments, df[, c("sample", "group")], by = "sample")
+    merged <- merged[order(merged$cluster, merged$group), ]
+    colnames(merged) <- c("Sample", "Cluster", "Population Group")
+    merged
   }, striped = TRUE, hover = TRUE, bordered = TRUE)
 }
 
