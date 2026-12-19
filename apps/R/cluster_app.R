@@ -172,7 +172,7 @@ server <- function(input, output, session) {
     req(input$target_file)
     tryCatch({
       df <- g25_parse_file(input$target_file$datapath)
-      valid <- g25_validate(df)
+      valid <- g25_validate(df, min_samples = 1)
       if (!valid$valid) {
         showNotification(valid$message, type = "error")
         return(NULL)

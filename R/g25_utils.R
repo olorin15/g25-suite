@@ -196,8 +196,10 @@ g25_extract_region <- function(sample_names) {
 
 #' Validate G25 data frame
 #' @param df Data frame to validate
+#' @param min_samples Minimum number of samples required (default 3 for
+#'   reference data, use 1 for target/single-sample files)
 #' @return List with valid (logical) and message (character)
-g25_validate <- function(df) {
+g25_validate <- function(df, min_samples = 3) {
   if (is.null(df) || nrow(df) == 0) {
     return(list(valid = FALSE, message = "No data loaded"))
   }
@@ -210,8 +212,9 @@ g25_validate <- function(df) {
     return(list(valid = FALSE,
                 message = paste("Missing PC columns:", paste(missing_cols, collapse = ", "))))
   }
-  if (nrow(df) < 3) {
-    return(list(valid = FALSE, message = "Need at least 3 samples"))
+  if (nrow(df) < min_samples) {
+    return(list(valid = FALSE,
+                message = paste("Need at least", min_samples, "sample(s)")))
   }
   list(valid = TRUE, message = paste(nrow(df), "samples loaded"))
 }
