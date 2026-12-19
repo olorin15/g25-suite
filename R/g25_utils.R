@@ -123,21 +123,28 @@ g25_get_colors <- function(theme_name = "kanagawa", n = 8) {
     sep <- " "
   }
   
-  # Read the data
-  df <- tryCatch(
-    read.delim(filepath, sep = sep, header = TRUE, stringsAsFactors = FALSE,
-               check.names = FALSE, fill = TRUE),
-    error = function(e) {
-      # Try without header
-      read.delim(filepath, sep = sep, header = FALSE, stringsAsFactors = FALSE,
-                 check.names = FALSE, fill = TRUE)
+  # Detect whether the first line is a header or a data row.
+  # If fields 2+ are all numeric, it's a data row (no header).
+  # read.delim(header=TRUE) silently consumes the first data row
+  # as column names for headerless files — this check prevents that.
+  first_fields <- trimws(strsplit(first_line, sep)[[1]])
+  has_header <- TRUE
+  if (length(first_fields) >= 2) {
+    pc_fields <- first_fields[-1]
+    numeric_check <- suppressWarnings(as.numeric(pc_fields))
+    if (length(numeric_check) > 0 && all(!is.na(numeric_check))) {
+      has_header <- FALSE
     }
-  )
+  }
+  
+  # Read the data with detected header setting
+  df <- read.delim(filepath, sep = sep, header = has_header,
+                   stringsAsFactors = FALSE, check.names = FALSE, fill = TRUE)
   
   # Standardize column names
   ncols <- ncol(df)
   if (ncols == 26) {
-    # Has header: sample + 25 PCs
+    # Has sample + 25 PCs
     colnames(df)[1] <- "sample"
     colnames(df)[2:26] <- paste0("PC", 1:25)
   } else if (ncols == 25) {
