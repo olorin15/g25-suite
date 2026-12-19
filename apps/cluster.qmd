@@ -511,9 +511,11 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
 #' @param k Number of clusters to highlight (0 = no highlighting)
 #' @param polar If TRUE (default), render as circular/polar dendrogram.
 #'   If FALSE, render as horizontal linear dendrogram.
+#' @param target_samples Character vector of sample names to highlight as
+#'   targets (diamond markers, accent color, bold labels). NULL for none.
 #' @return Plotly object
 g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
-                                 polar = TRUE) {
+                                 polar = TRUE, target_samples = NULL) {
   th <- g25_get_theme(theme_name)
   
   # Convert hclust to dendrogram
@@ -528,6 +530,9 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
   # Label data
   labels <- ggdendro::label(dend_data)
   
+  # Identify target samples
+  is_target <- if (!is.null(target_samples)) labels$label %in% target_samples else rep(FALSE, nrow(labels))
+  
   # If k > 0, cut tree and color clusters
   if (k > 0 && k < nrow(df)) {
     clusters <- cutree(hc_result, k = k)
@@ -539,6 +544,16 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
   }
   
   label_colors <- if (k > 0) colors[as.numeric(labels$cluster)] else rep(th$colors[1], nrow(labels))
+  
+  # Override target colors — use accent color (th$colors[2]) for targets
+  if (any(is_target)) {
+    label_colors[is_target] <- th$colors[2]
+  }
+  
+  # Marker sizes: targets are larger
+  marker_sizes <- ifelse(is_target, 12, 6)
+  # Label text sizes: targets are larger
+  label_sizes <- ifelse(is_target, 12, 10)
   
   if (polar) {
     # ================================================================
@@ -599,27 +614,55 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       )
     }
     
-    # Label markers at leaf positions
+    # Label markers at leaf positions — targets get diamond shape + larger size
     leaf_polar <- to_polar(labels$x, labels$y)
-    p <- p %>% plotly::add_markers(
-      x = leaf_polar$x, y = leaf_polar$y,
-      text = labels$label,
-      hovertemplate = "<b>%{text}</b><extra></extra>",
-      marker = list(
-        color = label_colors,
-        size = 6
-      ),
-      showlegend = FALSE
-    )
     
-    # Label text — rotated radially
+    # Reference markers (circles)
+    ref_idx <- which(!is_target)
+    if (length(ref_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = leaf_polar$x[ref_idx], y = leaf_polar$y[ref_idx],
+        text = labels$label[ref_idx],
+        hovertemplate = "<b>%{text}</b><extra></extra>",
+        marker = list(
+          color = label_colors[ref_idx],
+          size = 6,
+          symbol = "circle"
+        ),
+        showlegend = FALSE,
+        name = "Reference"
+      )
+    }
+    
+    # Target markers (diamonds, larger)
+    tgt_idx <- which(is_target)
+    if (length(tgt_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = leaf_polar$x[tgt_idx], y = leaf_polar$y[tgt_idx],
+        text = labels$label[tgt_idx],
+        hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
+        marker = list(
+          color = label_colors[tgt_idx],
+          size = 14,
+          symbol = "diamond",
+          line = list(color = th$fg, width = 2)
+        ),
+        showlegend = FALSE,
+        name = "Target"
+      )
+    }
+    
+    # Label text — rotated radially, targets are bold and larger
     for (i in seq_len(nrow(labels))) {
       p <- p %>% plotly::add_annotations(
         x = label_x[i], y = label_y[i],
-        text = labels$label[i],
+        text = if (is_target[i]) paste0("<b>", labels$label[i], "</b>") else labels$label[i],
         showarrow = FALSE,
         textangle = -label_angle_deg[i],
-        font = list(color = label_colors[i], size = 10),
+        font = list(
+          color = label_colors[i],
+          size = label_sizes[i]
+        ),
         xanchor = if (cos(label_polar$angle[i]) >= 0) "left" else "right",
         yanchor = "middle"
       )
@@ -669,27 +712,61 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       )
     }
     
-    # Label markers at leaf positions (swapped)
-    p <- p %>% plotly::add_markers(
-      x = labels$y, y = labels$x,
-      text = labels$label,
-      hovertemplate = "<b>%{text}</b><extra></extra>",
-      marker = list(
-        color = label_colors,
-        size = 6
-      ),
-      showlegend = FALSE
-    )
+    # Label markers at leaf positions (swapped) — targets get diamonds
+    ref_idx <- which(!is_target)
+    if (length(ref_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = labels$y[ref_idx], y = labels$x[ref_idx],
+        text = labels$label[ref_idx],
+        hovertemplate = "<b>%{text}</b><extra></extra>",
+        marker = list(
+          color = label_colors[ref_idx],
+          size = 6,
+          symbol = "circle"
+        ),
+        showlegend = FALSE,
+        name = "Reference"
+      )
+    }
     
-    # Label text to the left of leaves (since tree grows rightward)
-    p <- p %>% plotly::add_text(
-      x = labels$y, y = labels$x,
-      text = labels$label,
-      textposition = "middle left",
-      textfont = list(color = th$fg, size = 9),
-      showlegend = FALSE,
-      hoverinfo = "skip"
-    )
+    tgt_idx <- which(is_target)
+    if (length(tgt_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = labels$y[tgt_idx], y = labels$x[tgt_idx],
+        text = labels$label[tgt_idx],
+        hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
+        marker = list(
+          color = label_colors[tgt_idx],
+          size = 14,
+          symbol = "diamond",
+          line = list(color = th$fg, width = 2)
+        ),
+        showlegend = FALSE,
+        name = "Target"
+      )
+    }
+    
+    # Label text — reference labels in fg color, targets in accent + bold
+    if (length(ref_idx) > 0) {
+      p <- p %>% plotly::add_text(
+        x = labels$y[ref_idx], y = labels$x[ref_idx],
+        text = labels$label[ref_idx],
+        textposition = "middle left",
+        textfont = list(color = th$fg, size = 9),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
+    if (length(tgt_idx) > 0) {
+      p <- p %>% plotly::add_text(
+        x = labels$y[tgt_idx], y = labels$x[tgt_idx],
+        text = paste0("<b>", labels$label[tgt_idx], "</b>"),
+        textposition = "middle left",
+        textfont = list(color = th$colors[2], size = 12),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
     
     p <- p %>% plotly::layout(
       title = list(text = "Hierarchical Clustering (Linear)",
@@ -1039,9 +1116,13 @@ ui <- page_fillable(
 
       h5("Data Upload"),
       fileInput("data_file",
-                "G25 Dataset",
+                "Reference Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
-                placeholder = "Upload G25 coordinates file"),
+                placeholder = "Upload reference G25 file"),
+      fileInput("target_file",
+                "Target Samples (optional)",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload your G25 file"),
 
       hr(),
       h5("Clustering Parameters"),
@@ -1127,14 +1208,33 @@ server <- function(input, output, session) {
     })
   })
 
+  target_data <- reactive({
+    req(input$target_file)
+    tryCatch({
+      df <- g25_parse_file(input$target_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing target file:", e$message), type = "error")
+      NULL
+    })
+  })
+
   output$status <- renderUI({
     if (is.null(dataset())) {
       div(class = "alert alert-info",
-          icon("info-circle"), " Please upload a G25 dataset to begin.")
+          icon("info-circle"), " Please upload a reference dataset to begin.")
     } else {
+      n_ref <- nrow(dataset())
+      n_target <- if (!is.null(target_data())) nrow(target_data()) else 0
       div(class = "alert alert-success",
           icon("check-circle"),
-          sprintf(" Loaded %d samples", nrow(dataset())))
+          sprintf(" Loaded %d reference samples", n_ref),
+          if (n_target > 0) sprintf(" and %d target samples", n_target) else "")
     }
   })
 
@@ -1156,10 +1256,27 @@ server <- function(input, output, session) {
 
   # Clustering result — computed in observeEvent, stored in reactiveVal
   hc_result_val <- reactiveVal(NULL)
+  # Combined data frame used for clustering (ref + target)
+  combined_data_val <- reactiveVal(NULL)
+  # Names of target samples (for highlighting)
+  target_names_val <- reactiveVal(NULL)
 
   observeEvent(run_trigger(), {
     if (is.null(dataset())) return()
-    mat <- g25_to_matrix(dataset())
+
+    # Combine reference + target data
+    ref_df <- dataset()
+    tgt_df <- target_data()
+
+    if (!is.null(tgt_df)) {
+      combined_df <- rbind(ref_df, tgt_df)
+      target_names <- tgt_df$sample
+    } else {
+      combined_df <- ref_df
+      target_names <- NULL
+    }
+
+    mat <- g25_to_matrix(combined_df)
 
     result <- tryCatch({
       d <- dist(mat, method = input$dist_method)
@@ -1169,23 +1286,28 @@ server <- function(input, output, session) {
       NULL
     })
     hc_result_val(result)
+    combined_data_val(combined_df)
+    target_names_val(target_names)
   })
 
   output$dendro_plot <- renderPlotly({
     run_trigger()  # Dependency: re-render when Run clicked
     validate(
       need(has_run(), "Click 'Run Clustering' to generate results."),
-      need(!is.null(dataset()), "Please upload a G25 dataset.")
+      need(!is.null(dataset()), "Please upload a reference dataset.")
     )
     result <- hc_result_val()
     validate(need(!is.null(result), "Clustering has not been run yet, or computation failed."))
+    combined_df <- combined_data_val()
+    validate(need(!is.null(combined_df), "No data available."))
 
     g25_plot_dendrogram(
       result,
-      dataset(),
+      combined_df,
       theme_name = input$theme,
       k = input$n_clusters,
-      polar = input$plot_mode == "polar"
+      polar = input$plot_mode == "polar",
+      target_samples = target_names_val()
     )
   })
 
@@ -1193,11 +1315,13 @@ server <- function(input, output, session) {
     run_trigger()  # Dependency: re-render when Run clicked
     validate(
       need(has_run(), "Click 'Run Clustering' to generate results."),
-      need(!is.null(dataset()), "Please upload a G25 dataset."),
+      need(!is.null(dataset()), "Please upload a reference dataset."),
       need(input$n_clusters > 0, "Set Highlight Clusters (k) > 0 to see assignments.")
     )
     result <- hc_result_val()
     validate(need(!is.null(result), "Clustering has not been run yet."))
+    combined_df <- combined_data_val()
+    validate(need(!is.null(combined_df), "No data available."))
 
     clusters <- cutree(result, k = input$n_clusters)
     assignments <- data.frame(
@@ -1206,12 +1330,16 @@ server <- function(input, output, session) {
       stringsAsFactors = FALSE
     )
 
-    df <- dataset()
+    df <- combined_df
     df$group <- g25_extract_group(df$sample)
 
-    merged <- merge(assignments, df[, c("sample", "group")], by = "sample")
-    merged <- merged[order(merged$cluster, merged$group), ]
-    colnames(merged) <- c("Sample", "Cluster", "Population Group")
+    # Mark target samples
+    target_names <- target_names_val()
+    df$type <- ifelse(df$sample %in% target_names, "TARGET", "Reference")
+
+    merged <- merge(assignments, df[, c("sample", "group", "type")], by = "sample")
+    merged <- merged[order(merged$cluster, merged$type, merged$group), ]
+    colnames(merged) <- c("Sample", "Cluster", "Population Group", "Type")
     merged
   }, striped = TRUE, hover = TRUE, bordered = TRUE)
 }

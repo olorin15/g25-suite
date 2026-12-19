@@ -76,9 +76,13 @@ ui <- page_fillable(
 
       h5("Data Upload"),
       fileInput("data_file",
-                "G25 Dataset",
+                "Reference Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
-                placeholder = "Upload G25 coordinates file"),
+                placeholder = "Upload reference G25 file"),
+      fileInput("target_file",
+                "Target Samples (optional)",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload your G25 file"),
 
       hr(),
       h5("Clustering Parameters"),
@@ -164,14 +168,33 @@ server <- function(input, output, session) {
     })
   })
 
+  target_data <- reactive({
+    req(input$target_file)
+    tryCatch({
+      df <- g25_parse_file(input$target_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing target file:", e$message), type = "error")
+      NULL
+    })
+  })
+
   output$status <- renderUI({
     if (is.null(dataset())) {
       div(class = "alert alert-info",
-          icon("info-circle"), " Please upload a G25 dataset to begin.")
+          icon("info-circle"), " Please upload a reference dataset to begin.")
     } else {
+      n_ref <- nrow(dataset())
+      n_target <- if (!is.null(target_data())) nrow(target_data()) else 0
       div(class = "alert alert-success",
           icon("check-circle"),
-          sprintf(" Loaded %d samples", nrow(dataset())))
+          sprintf(" Loaded %d reference samples", n_ref),
+          if (n_target > 0) sprintf(" and %d target samples", n_target) else "")
     }
   })
 
@@ -193,10 +216,27 @@ server <- function(input, output, session) {
 
   # Clustering result — computed in observeEvent, stored in reactiveVal
   hc_result_val <- reactiveVal(NULL)
+  # Combined data frame used for clustering (ref + target)
+  combined_data_val <- reactiveVal(NULL)
+  # Names of target samples (for highlighting)
+  target_names_val <- reactiveVal(NULL)
 
   observeEvent(run_trigger(), {
     if (is.null(dataset())) return()
-    mat <- g25_to_matrix(dataset())
+
+    # Combine reference + target data
+    ref_df <- dataset()
+    tgt_df <- target_data()
+
+    if (!is.null(tgt_df)) {
+      combined_df <- rbind(ref_df, tgt_df)
+      target_names <- tgt_df$sample
+    } else {
+      combined_df <- ref_df
+      target_names <- NULL
+    }
+
+    mat <- g25_to_matrix(combined_df)
 
     result <- tryCatch({
       d <- dist(mat, method = input$dist_method)
@@ -206,23 +246,28 @@ server <- function(input, output, session) {
       NULL
     })
     hc_result_val(result)
+    combined_data_val(combined_df)
+    target_names_val(target_names)
   })
 
   output$dendro_plot <- renderPlotly({
     run_trigger()  # Dependency: re-render when Run clicked
     validate(
       need(has_run(), "Click 'Run Clustering' to generate results."),
-      need(!is.null(dataset()), "Please upload a G25 dataset.")
+      need(!is.null(dataset()), "Please upload a reference dataset.")
     )
     result <- hc_result_val()
     validate(need(!is.null(result), "Clustering has not been run yet, or computation failed."))
+    combined_df <- combined_data_val()
+    validate(need(!is.null(combined_df), "No data available."))
 
     g25_plot_dendrogram(
       result,
-      dataset(),
+      combined_df,
       theme_name = input$theme,
       k = input$n_clusters,
-      polar = input$plot_mode == "polar"
+      polar = input$plot_mode == "polar",
+      target_samples = target_names_val()
     )
   })
 
@@ -230,11 +275,13 @@ server <- function(input, output, session) {
     run_trigger()  # Dependency: re-render when Run clicked
     validate(
       need(has_run(), "Click 'Run Clustering' to generate results."),
-      need(!is.null(dataset()), "Please upload a G25 dataset."),
+      need(!is.null(dataset()), "Please upload a reference dataset."),
       need(input$n_clusters > 0, "Set Highlight Clusters (k) > 0 to see assignments.")
     )
     result <- hc_result_val()
     validate(need(!is.null(result), "Clustering has not been run yet."))
+    combined_df <- combined_data_val()
+    validate(need(!is.null(combined_df), "No data available."))
 
     clusters <- cutree(result, k = input$n_clusters)
     assignments <- data.frame(
@@ -243,12 +290,16 @@ server <- function(input, output, session) {
       stringsAsFactors = FALSE
     )
 
-    df <- dataset()
+    df <- combined_df
     df$group <- g25_extract_group(df$sample)
 
-    merged <- merge(assignments, df[, c("sample", "group")], by = "sample")
-    merged <- merged[order(merged$cluster, merged$group), ]
-    colnames(merged) <- c("Sample", "Cluster", "Population Group")
+    # Mark target samples
+    target_names <- target_names_val()
+    df$type <- ifelse(df$sample %in% target_names, "TARGET", "Reference")
+
+    merged <- merge(assignments, df[, c("sample", "group", "type")], by = "sample")
+    merged <- merged[order(merged$cluster, merged$type, merged$group), ]
+    colnames(merged) <- c("Sample", "Cluster", "Population Group", "Type")
     merged
   }, striped = TRUE, hover = TRUE, bordered = TRUE)
 }

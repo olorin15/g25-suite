@@ -512,9 +512,11 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
 #' @param k Number of clusters to highlight (0 = no highlighting)
 #' @param polar If TRUE (default), render as circular/polar dendrogram.
 #'   If FALSE, render as horizontal linear dendrogram.
+#' @param target_samples Character vector of sample names to highlight as
+#'   targets (diamond markers, accent color, bold labels). NULL for none.
 #' @return Plotly object
 g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
-                                 polar = TRUE) {
+                                 polar = TRUE, target_samples = NULL) {
   th <- g25_get_theme(theme_name)
   
   # Convert hclust to dendrogram
@@ -529,6 +531,9 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
   # Label data
   labels <- ggdendro::label(dend_data)
   
+  # Identify target samples
+  is_target <- if (!is.null(target_samples)) labels$label %in% target_samples else rep(FALSE, nrow(labels))
+  
   # If k > 0, cut tree and color clusters
   if (k > 0 && k < nrow(df)) {
     clusters <- cutree(hc_result, k = k)
@@ -540,6 +545,16 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
   }
   
   label_colors <- if (k > 0) colors[as.numeric(labels$cluster)] else rep(th$colors[1], nrow(labels))
+  
+  # Override target colors — use accent color (th$colors[2]) for targets
+  if (any(is_target)) {
+    label_colors[is_target] <- th$colors[2]
+  }
+  
+  # Marker sizes: targets are larger
+  marker_sizes <- ifelse(is_target, 12, 6)
+  # Label text sizes: targets are larger
+  label_sizes <- ifelse(is_target, 12, 10)
   
   if (polar) {
     # ================================================================
@@ -600,27 +615,55 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       )
     }
     
-    # Label markers at leaf positions
+    # Label markers at leaf positions — targets get diamond shape + larger size
     leaf_polar <- to_polar(labels$x, labels$y)
-    p <- p %>% plotly::add_markers(
-      x = leaf_polar$x, y = leaf_polar$y,
-      text = labels$label,
-      hovertemplate = "<b>%{text}</b><extra></extra>",
-      marker = list(
-        color = label_colors,
-        size = 6
-      ),
-      showlegend = FALSE
-    )
     
-    # Label text — rotated radially
+    # Reference markers (circles)
+    ref_idx <- which(!is_target)
+    if (length(ref_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = leaf_polar$x[ref_idx], y = leaf_polar$y[ref_idx],
+        text = labels$label[ref_idx],
+        hovertemplate = "<b>%{text}</b><extra></extra>",
+        marker = list(
+          color = label_colors[ref_idx],
+          size = 6,
+          symbol = "circle"
+        ),
+        showlegend = FALSE,
+        name = "Reference"
+      )
+    }
+    
+    # Target markers (diamonds, larger)
+    tgt_idx <- which(is_target)
+    if (length(tgt_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = leaf_polar$x[tgt_idx], y = leaf_polar$y[tgt_idx],
+        text = labels$label[tgt_idx],
+        hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
+        marker = list(
+          color = label_colors[tgt_idx],
+          size = 14,
+          symbol = "diamond",
+          line = list(color = th$fg, width = 2)
+        ),
+        showlegend = FALSE,
+        name = "Target"
+      )
+    }
+    
+    # Label text — rotated radially, targets are bold and larger
     for (i in seq_len(nrow(labels))) {
       p <- p %>% plotly::add_annotations(
         x = label_x[i], y = label_y[i],
-        text = labels$label[i],
+        text = if (is_target[i]) paste0("<b>", labels$label[i], "</b>") else labels$label[i],
         showarrow = FALSE,
         textangle = -label_angle_deg[i],
-        font = list(color = label_colors[i], size = 10),
+        font = list(
+          color = label_colors[i],
+          size = label_sizes[i]
+        ),
         xanchor = if (cos(label_polar$angle[i]) >= 0) "left" else "right",
         yanchor = "middle"
       )
@@ -670,27 +713,61 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       )
     }
     
-    # Label markers at leaf positions (swapped)
-    p <- p %>% plotly::add_markers(
-      x = labels$y, y = labels$x,
-      text = labels$label,
-      hovertemplate = "<b>%{text}</b><extra></extra>",
-      marker = list(
-        color = label_colors,
-        size = 6
-      ),
-      showlegend = FALSE
-    )
+    # Label markers at leaf positions (swapped) — targets get diamonds
+    ref_idx <- which(!is_target)
+    if (length(ref_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = labels$y[ref_idx], y = labels$x[ref_idx],
+        text = labels$label[ref_idx],
+        hovertemplate = "<b>%{text}</b><extra></extra>",
+        marker = list(
+          color = label_colors[ref_idx],
+          size = 6,
+          symbol = "circle"
+        ),
+        showlegend = FALSE,
+        name = "Reference"
+      )
+    }
     
-    # Label text to the left of leaves (since tree grows rightward)
-    p <- p %>% plotly::add_text(
-      x = labels$y, y = labels$x,
-      text = labels$label,
-      textposition = "middle left",
-      textfont = list(color = th$fg, size = 9),
-      showlegend = FALSE,
-      hoverinfo = "skip"
-    )
+    tgt_idx <- which(is_target)
+    if (length(tgt_idx) > 0) {
+      p <- p %>% plotly::add_markers(
+        x = labels$y[tgt_idx], y = labels$x[tgt_idx],
+        text = labels$label[tgt_idx],
+        hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
+        marker = list(
+          color = label_colors[tgt_idx],
+          size = 14,
+          symbol = "diamond",
+          line = list(color = th$fg, width = 2)
+        ),
+        showlegend = FALSE,
+        name = "Target"
+      )
+    }
+    
+    # Label text — reference labels in fg color, targets in accent + bold
+    if (length(ref_idx) > 0) {
+      p <- p %>% plotly::add_text(
+        x = labels$y[ref_idx], y = labels$x[ref_idx],
+        text = labels$label[ref_idx],
+        textposition = "middle left",
+        textfont = list(color = th$fg, size = 9),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
+    if (length(tgt_idx) > 0) {
+      p <- p %>% plotly::add_text(
+        x = labels$y[tgt_idx], y = labels$x[tgt_idx],
+        text = paste0("<b>", labels$label[tgt_idx], "</b>"),
+        textposition = "middle left",
+        textfont = list(color = th$colors[2], size = 12),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
     
     p <- p %>% plotly::layout(
       title = list(text = "Hierarchical Clustering (Linear)",
