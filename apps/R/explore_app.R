@@ -241,23 +241,15 @@ server <- function(input, output, session) {
   knn_result <- eventReactive(run_trigger(), {
     req(ref_data())
     req(input$analysis_type == "knn")
-
-    # Validate: target file and target sample are required for kNN
-    if (is.null(target_data())) {
-      showNotification("kNN requires a target samples file. Please upload one.", type = "error")
-      return(NULL)
-    }
-    if (is.null(input$knn_target) || input$knn_target == "") {
-      showNotification("Please select a target sample for kNN analysis.", type = "error")
-      return(NULL)
-    }
+    req(target_data())
+    req(input$knn_target)
 
     ref_mat <- g25_to_matrix(ref_data())
     target_mat <- g25_to_matrix(target_data())
 
     tryCatch({
       combined <- rbind(ref_mat, target_mat)
-      nn <- dbscan::kNN(combined, k = min(input$knn_k + 1, nrow(combined) - 1))
+      nn <- g25_knn(combined, k = min(input$knn_k + 1, nrow(combined) - 1))
 
       n_ref <- nrow(ref_mat)
       target_indices <- (n_ref + 1):nrow(combined)
@@ -349,11 +341,14 @@ server <- function(input, output, session) {
 
   # kNN plot
   output$knn_plot <- renderPlotly({
-    run_trigger()  # Re-render on each trigger
-    req(has_run())
-    req(input$analysis_type == "knn")
-    req(knn_result())
-    req(input$knn_target)
+    run_trigger()
+    validate(
+      need(has_run(), "Click 'Run' to generate results."),
+      need(input$analysis_type == "knn", "Select kNN analysis type."),
+      need(!is.null(target_data()), "kNN requires a target samples file. Please upload one."),
+      need(!is.null(input$knn_target) && input$knn_target != "", "Please select a target sample."),
+      need(!is.null(knn_result()), "kNN computation failed. Check your data.")
+    )
     g25_plot_knn(
       knn_result(),
       input$knn_target,
@@ -364,11 +359,14 @@ server <- function(input, output, session) {
 
   # kNN table
   output$knn_table <- renderTable({
-    run_trigger()  # Re-render on each trigger
-    req(has_run())
-    req(input$analysis_type == "knn")
-    req(knn_result())
-    req(input$knn_target)
+    run_trigger()
+    validate(
+      need(has_run(), "Click 'Run' to generate results."),
+      need(input$analysis_type == "knn", "Select kNN analysis type."),
+      need(!is.null(target_data()), "kNN requires a target samples file."),
+      need(!is.null(input$knn_target) && input$knn_target != "", "Please select a target sample."),
+      need(!is.null(knn_result()), "kNN computation failed.")
+    )
 
     df <- knn_result()[knn_result()$target == input$knn_target, ]
     df <- df[order(df$distance), ]

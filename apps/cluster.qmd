@@ -248,6 +248,37 @@ g25_to_matrix <- function(df) {
   mat
 }
 
+#' k-nearest neighbors with dbscan fallback to base R
+#' dbscan may not be available as WASM in webR, so fall back to
+#' a pure-R implementation using dist() + order()
+#' @param mat Numeric matrix (rows = samples, cols = features)
+#' @param k Number of neighbors
+#' @return List with id (matrix of neighbor indices) and dist (matrix of distances)
+g25_knn <- function(mat, k) {
+  n <- nrow(mat)
+  k <- min(k, n - 1)
+  
+  # Try dbscan first
+  if (requireNamespace("dbscan", quietly = TRUE)) {
+    result <- tryCatch({
+      dbscan::kNN(mat, k = k)
+    }, error = function(e) NULL)
+    if (!is.null(result)) return(result)
+  }
+  
+  # Fallback: base R implementation
+  d <- as.matrix(dist(mat))
+  ids <- matrix(0L, nrow = n, ncol = k)
+  dists <- matrix(0, nrow = n, ncol = k)
+  for (i in seq_len(n)) {
+    ord <- order(d[i, ])
+    ord <- ord[ord != i][seq_len(k)]
+    ids[i, ] <- ord
+    dists[i, ] <- d[i, ord]
+  }
+  list(id = ids, dist = dists)
+}
+
 # ============================================================================
 # PLOTTING HELPERS
 # ============================================================================

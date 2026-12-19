@@ -152,7 +152,7 @@ server <- function(input, output, session) {
     k <- min(input$k_neighbors, n - 1)
 
     tryCatch({
-      nn <- dbscan::kNN(mat, k = k)
+      nn <- g25_knn(mat, k = k)
 
       edges <- data.frame()
       for (i in seq_len(n)) {
