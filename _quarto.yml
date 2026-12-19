@@ -97,6 +97,61 @@ format:
           } else {
             createThemeSwitcher();
           }
+
+          // === ShinyLive viewer resize ===
+          // The shinylive viewer is created dynamically by JS.
+          // Use MutationObserver to detect it and make it vertically resizable.
+          function makeShinyliveResizable() {
+            // Find all potential shinylive viewer containers
+            const selectors = [
+              'div[class*="shinylive-container"]',
+              'div[class*="shinylive-viewer"]',
+              'div[class*="shinylive-app"]',
+              '.shinylive-container',
+              'div[data-shinylive]',
+              'iframe[src*="shinylive"]'
+            ];
+            selectors.forEach(function(sel) {
+              document.querySelectorAll(sel).forEach(function(el) {
+                if (el.dataset.resizableApplied) return;
+                el.dataset.resizableApplied = 'true';
+                el.style.resize = 'vertical';
+                el.style.overflow = 'auto';
+                el.style.minHeight = '400px';
+                el.style.maxHeight = '90vh';
+                el.style.borderBottom = '3px solid var(--accent5, #414868)';
+              });
+            });
+
+            // Also try to find the parent of any iframe inside a shinylive block
+            document.querySelectorAll('pre.shinylive-r, pre.shinylive-python').forEach(function(pre) {
+              const container = pre.closest('div') || pre.parentElement;
+              if (container && !container.dataset.resizableApplied) {
+                container.dataset.resizableApplied = 'true';
+                container.style.resize = 'vertical';
+                container.style.overflow = 'auto';
+                container.style.minHeight = '400px';
+                container.style.maxHeight = '90vh';
+              }
+            });
+          }
+
+          // Run on load and observe for dynamically added viewers
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() {
+              makeShinyliveResizable();
+              const observer = new MutationObserver(function(mutations) {
+                makeShinyliveResizable();
+              });
+              observer.observe(document.body, { childList: true, subtree: true });
+            });
+          } else {
+            makeShinyliveResizable();
+            const observer = new MutationObserver(function(mutations) {
+              makeShinyliveResizable();
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+          }
           })();
           </script>
     toc: true

@@ -766,7 +766,6 @@ g25_file_input <- function(input_id, label) {
 
 
 # G25 Predict App - XGBoost Classification
-# This file is included via ## file: app.R in predict.qmd
 
 library(shiny)
 library(bslib)
@@ -785,22 +784,22 @@ ui <- page_fillable(
     warning = "#e6c384",
     danger = "#e46876"
   ),
-  
+
   layout_sidebar(
     sidebar = sidebar(
       title = "Settings",
       width = 320,
-      
+
       h5("Data Upload"),
-      fileInput("train_file", 
+      fileInput("train_file",
                 "Training Data (labeled)",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload labeled reference G25 file"),
-      fileInput("target_file", 
+      fileInput("target_file",
                 "Target Samples (to predict)",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload your G25 file"),
-      
+
       hr(),
       h5("Label Extraction"),
       selectInput("label_pattern", "Extract labels from sample names:",
@@ -808,7 +807,7 @@ ui <- page_fillable(
                               "Text before underscore (Russian_Sample1)" = "underscore",
                               "First word (Russian Sample1)" = "word"),
                   selected = "colon"),
-      
+
       hr(),
       h5("XGBoost Parameters"),
       sliderInput("nrounds", "Boosting Rounds",
@@ -819,12 +818,12 @@ ui <- page_fillable(
                   min = 0.01, max = 0.5, value = 0.1, step = 0.01),
       sliderInput("subsample", "Subsample Ratio",
                   min = 0.3, max = 1.0, value = 0.7, step = 0.1),
-      
+
       hr(),
-      actionButton("train_btn", "Train & Predict", 
+      actionButton("train_btn", "Train & Predict",
                    class = "btn-primary w-100",
                    icon = icon("play")),
-      
+
       hr(),
       h5("Appearance"),
       selectInput("theme", "Color Theme",
@@ -835,17 +834,35 @@ ui <- page_fillable(
                               "Material" = "material"),
                   selected = "kanagawa")
     ),
-    
+
     div(
       class = "p-3",
       uiOutput("status"),
-      uiOutput("main_output")
+
+      conditionalPanel(
+        condition = "output.show_placeholder == true",
+        div(class = "alert alert-secondary",
+            icon("play-circle"),
+            " Upload data and click 'Train & Predict' to begin.")
+      ),
+
+      conditionalPanel(
+        condition = "output.show_results == true",
+        h4("Prediction Results"),
+        selectInput("selected_sample", "Select Sample to Visualize",
+                    choices = NULL),
+        plotlyOutput("prediction_plot", height = "500px"),
+        hr(),
+        h4("All Predictions"),
+        downloadButton("download_csv", "Download CSV"),
+        tableOutput("prediction_table")
+      )
     )
   )
 )
 
 server <- function(input, output, session) {
-  
+
   train_data <- reactive({
     req(input$train_file)
     tryCatch({
@@ -855,7 +872,7 @@ server <- function(input, output, session) {
         showNotification(valid$message, type = "error")
         return(NULL)
       }
-      
+
       # Extract labels
       if (input$label_pattern == "colon") {
         df$label <- sub(":.*$", "", df$sample)
@@ -864,21 +881,21 @@ server <- function(input, output, session) {
       } else {
         df$label <- sub(" .*$", "", df$sample)
       }
-      
+
       df <- df[nzchar(df$label), ]
-      
+
       if (nrow(df) < 10) {
         showNotification("Need at least 10 labeled training samples", type = "error")
         return(NULL)
       }
-      
+
       df
     }, error = function(e) {
       showNotification(paste("Error parsing training file:", e$message), type = "error")
       NULL
     })
   })
-  
+
   target_data <- reactive({
     req(input$target_file)
     tryCatch({
@@ -894,7 +911,7 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
   output$status <- renderUI({
     if (is.null(train_data()) || is.null(target_data())) {
       div(class = "alert alert-info",
@@ -910,27 +927,42 @@ server <- function(input, output, session) {
                   n_train, n_classes, n_target))
     }
   })
-  
+
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$train_btn, {
+    has_run(TRUE)
+  })
+
+  output$show_placeholder <- reactive({
+    (!is.null(train_data()) && !is.null(target_data())) && !has_run()
+  })
+  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
+
+  output$show_results <- reactive({
+    has_run() && !is.null(model_result())
+  })
+  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
+
   model_result <- eventReactive(input$train_btn, {
     req(train_data())
     req(target_data())
-    
+
     withProgress(message = "Training XGBoost model...", value = 0, {
       tryCatch({
         train_df <- train_data()
         target_df <- target_data()
-        
+
         incProgress(0.2, detail = "Preparing data...")
-        
+
         X_train <- g25_to_matrix(train_df)
         labels <- train_df$label
-        
+
         classes <- sort(unique(labels))
         y_train <- as.numeric(factor(labels, levels = classes)) - 1
         n_classes <- length(classes)
-        
+
         dtrain <- xgb.DMatrix(data = X_train, label = y_train)
-        
+
         params <- list(
           objective = "multi:softprob",
           num_class = n_classes,
@@ -940,27 +972,27 @@ server <- function(input, output, session) {
           colsample_bytree = 0.7,
           eval_metric = "mlogloss"
         )
-        
+
         incProgress(0.4, detail = "Training model...")
-        
+
         model <- xgb.train(
           params = params,
           data = dtrain,
           nrounds = input$nrounds,
           verbose = 0
         )
-        
+
         incProgress(0.7, detail = "Making predictions...")
-        
+
         X_target <- g25_to_matrix(target_df)
         dtarget <- xgb.DMatrix(data = X_target)
-        
+
         pred_raw <- predict(model, dtarget)
-        
+
         pred_matrix <- matrix(pred_raw, ncol = n_classes, byrow = TRUE)
         colnames(pred_matrix) <- classes
         rownames(pred_matrix) <- target_df$sample
-        
+
         predictions <- data.frame()
         for (i in seq_len(nrow(pred_matrix))) {
           for (j in seq_len(ncol(pred_matrix))) {
@@ -972,9 +1004,9 @@ server <- function(input, output, session) {
             ))
           }
         }
-        
+
         incProgress(1.0, detail = "Done!")
-        
+
         list(
           predictions = predictions,
           classes = classes,
@@ -986,38 +1018,19 @@ server <- function(input, output, session) {
       })
     })
   })
-  
-  output$main_output <- renderUI({
-    req(model_result())
-    
-    result <- model_result()
-    target_samples <- unique(result$predictions$sample)
-    
-    tagList(
-      h4("Prediction Results"),
-      
-      selectInput("selected_sample", "Select Sample to Visualize",
-                  choices = target_samples),
-      
-      plotlyOutput("prediction_plot", height = "500px"),
-      
-      hr(),
-      h4("All Predictions"),
-      downloadButton("download_csv", "Download CSV"),
-      tableOutput("prediction_table")
-    )
-  })
-  
+
+  # Update sample selector when model results are available
   observe({
     req(model_result())
     samples <- unique(model_result()$predictions$sample)
     updateSelectInput(session, "selected_sample", choices = samples)
   })
-  
+
   output$prediction_plot <- renderPlotly({
+    req(has_run())
     req(model_result())
     req(input$selected_sample)
-    
+
     g25_plot_predictions(
       model_result()$predictions,
       input$selected_sample,
@@ -1025,12 +1038,13 @@ server <- function(input, output, session) {
       top_n = 10
     )
   })
-  
+
   output$prediction_table <- renderTable({
+    req(has_run())
     req(model_result())
-    
+
     preds <- model_result()$predictions
-    
+
     # Get top prediction for each sample
     samples <- unique(preds$sample)
     result <- data.frame()
@@ -1047,7 +1061,7 @@ server <- function(input, output, session) {
     }
     result
   }, striped = TRUE, hover = TRUE, bordered = TRUE)
-  
+
   output$download_csv <- downloadHandler(
     filename = function() {
       paste0("g25_predictions_", Sys.Date(), ".csv")

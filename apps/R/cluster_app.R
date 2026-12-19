@@ -1,5 +1,4 @@
 # G25 Cluster App - Hierarchical Clustering
-# This file is included via ## file: app.R in cluster.qmd
 
 library(shiny)
 library(bslib)
@@ -18,18 +17,18 @@ ui <- page_fillable(
     warning = "#e6c384",
     danger = "#e46876"
   ),
-  
+
   layout_sidebar(
     sidebar = sidebar(
       title = "Settings",
       width = 300,
-      
+
       h5("Data Upload"),
-      fileInput("data_file", 
+      fileInput("data_file",
                 "G25 Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload G25 coordinates file"),
-      
+
       hr(),
       h5("Clustering Parameters"),
       selectInput("method", "Linkage Method",
@@ -41,7 +40,7 @@ ui <- page_fillable(
                               "Median" = "median",
                               "Centroid" = "centroid"),
                   selected = "ward.D2"),
-      
+
       selectInput("dist_method", "Distance Metric",
                   choices = c("Euclidean" = "euclidean",
                               "Manhattan" = "manhattan",
@@ -49,7 +48,7 @@ ui <- page_fillable(
                               "Canberra" = "canberra",
                               "Minkowski" = "minkowski"),
                   selected = "euclidean"),
-      
+
       sliderInput("n_clusters", "Highlight Clusters (k)",
                   min = 0, max = 15, value = 5,
                   ticks = FALSE),
@@ -69,17 +68,36 @@ ui <- page_fillable(
                               "Material" = "material"),
                   selected = "kanagawa")
     ),
-    
+
     div(
       class = "p-3",
       uiOutput("status"),
-      uiOutput("main_output")
+
+      conditionalPanel(
+        condition = "output.show_placeholder == true",
+        div(class = "alert alert-secondary",
+            icon("play-circle"),
+            " Click 'Run Clustering' to generate the dendrogram.")
+      ),
+
+      conditionalPanel(
+        condition = "output.show_results == true",
+        h4("Hierarchical Clustering Dendrogram"),
+        plotlyOutput("dendro_plot", height = "600px"),
+
+        conditionalPanel(
+          condition = "input.n_clusters > 0",
+          hr(),
+          h4("Cluster Assignments"),
+          tableOutput("cluster_table")
+        )
+      )
     )
   )
 )
 
 server <- function(input, output, session) {
-  
+
   dataset <- reactive({
     req(input$data_file)
     tryCatch({
@@ -95,7 +113,7 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
   output$status <- renderUI({
     if (is.null(dataset())) {
       div(class = "alert alert-info",
@@ -106,7 +124,22 @@ server <- function(input, output, session) {
           sprintf(" Loaded %d samples", nrow(dataset())))
     }
   })
-  
+
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
+  output$show_placeholder <- reactive({
+    !is.null(dataset()) && !has_run()
+  })
+  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
+
+  output$show_results <- reactive({
+    has_run()
+  })
+  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
+
   hc_result <- eventReactive(input$run_btn, {
     req(dataset())
     mat <- g25_to_matrix(dataset())
@@ -118,11 +151,6 @@ server <- function(input, output, session) {
       showNotification(paste("Clustering error:", e$message), type = "error")
       NULL
     })
-  })
-
-  has_run <- reactiveVal(FALSE)
-  observeEvent(input$run_btn, {
-    has_run(TRUE)
   })
 
   cluster_assignments <- reactive({
@@ -138,34 +166,11 @@ server <- function(input, output, session) {
     )
   })
 
-  output$main_output <- renderUI({
-    req(dataset())
-
-    if (!has_run()) {
-      return(div(class = "alert alert-secondary",
-                 icon("play-circle"),
-                 " Click 'Run Clustering' to generate the dendrogram."))
-    }
-
-    req(hc_result())
-
-    tagList(
-      h4("Hierarchical Clustering Dendrogram"),
-      plotlyOutput("dendro_plot", height = "600px"),
-
-      conditionalPanel(
-        condition = "input.n_clusters > 0",
-        hr(),
-        h4("Cluster Assignments"),
-        tableOutput("cluster_table")
-      )
-    )
-  })
-  
   output$dendro_plot <- renderPlotly({
+    req(has_run())
     req(hc_result())
     req(dataset())
-    
+
     g25_plot_dendrogram(
       hc_result(),
       dataset(),
@@ -173,14 +178,15 @@ server <- function(input, output, session) {
       k = input$n_clusters
     )
   })
-  
+
   output$cluster_table <- renderTable({
+    req(has_run())
     req(cluster_assignments())
     req(dataset())
-    
+
     df <- dataset()
     df$group <- g25_extract_group(df$sample)
-    
+
     result <- merge(cluster_assignments(), df[, c("sample", "group")], by = "sample")
     result <- result[order(result$cluster, result$group), ]
     colnames(result) <- c("Sample", "Cluster", "Population Group")

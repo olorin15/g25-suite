@@ -261,6 +261,20 @@ div[class*="shinylive"] {
   display: none !important;
 }
 
+/* === Issue 1b: Fix TOC positioning on docs pages (non-app) === */
+/* Ensure the right-margin TOC stays in its proper place */
+body:not(.page-layout-full) #quarto-margin-sidebar {
+  position: sticky !important;
+  top: 80px !important;
+  max-height: calc(100vh - 100px) !important;
+  overflow-y: auto !important;
+}
+
+body:not(.page-layout-full) #TOC {
+  position: static !important;
+  float: none !important;
+}
+
 /* === Issue 2: Keep top navbar always visible === */
 .navbar,
 .navbar.fixed-top,
@@ -304,4 +318,33 @@ div[class*="shinylive-container"]::after {
   border-radius: 2px;
   opacity: 0.5;
   pointer-events: none;
+}
+
+/* === Issue 5: Force dark tooltips on plotly charts === */
+/* Override plotly's default light hoverlabel with theme colors */
+.js-plotly-plot .plotly .hoverlayer .hovertext,
+.js-plotly-plot .plotly .hoverlayer .hovertext text,
+.plotly .hoverlayer .hovertext,
+.plotly .hoverlayer .hovertext text,
+.hoverlayer .hovertext,
+.hoverlayer .hovertext text {
+  fill: var(--fg, #dcd7ba) !important;
+  color: var(--fg, #dcd7ba) !important;
+}
+
+.js-plotly-plot .plotly .hoverlayer .hovertext rect,
+.plotly .hoverlayer .hovertext rect,
+.hoverlayer .hovertext rect,
+.hoverlayer .hovertext path {
+  fill: var(--bg, #1f1f28) !important;
+  stroke: var(--accent5, #7e9cd8) !important;
+  stroke-width: 1px !important;
+}
+
+/* Also target the tooltip container divs that plotly sometimes uses */
+.plotly-tooltip,
+.plotly .plotly-tooltip {
+  background-color: var(--bg, #1f1f28) !important;
+  color: var(--fg, #dcd7ba) !important;
+  border: 1px solid var(--accent5, #7e9cd8) !important;
 }

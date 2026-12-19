@@ -73,7 +73,34 @@ ui <- page_fillable(
     div(
       class = "p-3",
       uiOutput("status"),
-      uiOutput("main_output")
+
+      # Placeholder shown before Run is clicked
+      conditionalPanel(
+        condition = "output.show_placeholder == true",
+        div(class = "alert alert-secondary",
+            icon("play-circle"),
+            " Click 'Run Analysis' to generate results.")
+      ),
+
+      # PCA outputs — always in DOM, shown/hidden via conditionalPanel
+      conditionalPanel(
+        condition = "input.analysis_type == 'pca' && output.show_results == true",
+        h4("Principal Component Analysis"),
+        plotlyOutput("pca_plot", height = "600px"),
+        hr(),
+        h5("Variance Explained"),
+        plotlyOutput("variance_plot", height = "300px")
+      ),
+
+      # kNN outputs — always in DOM
+      conditionalPanel(
+        condition = "input.analysis_type == 'knn' && output.show_results == true",
+        h4("k-Nearest Neighbors"),
+        plotlyOutput("knn_plot", height = "500px"),
+        hr(),
+        h5("Distance Table"),
+        tableOutput("knn_table")
+      )
     )
   )
 )
@@ -136,6 +163,23 @@ server <- function(input, output, session) {
     updateSelectInput(session, "knn_target", choices = choices)
   })
 
+  # Track whether analysis has been run
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
+  # Control visibility of placeholder vs results
+  output$show_placeholder <- reactive({
+    !is.null(ref_data()) && !has_run()
+  })
+  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
+
+  output$show_results <- reactive({
+    has_run()
+  })
+  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
+
   # PCA analysis — triggered by Run button
   pca_result <- eventReactive(input$run_btn, {
     req(ref_data())
@@ -191,46 +235,9 @@ server <- function(input, output, session) {
     })
   })
 
-  # Track whether analysis has been run
-  has_run <- reactiveVal(FALSE)
-  observeEvent(input$run_btn, {
-    has_run(TRUE)
-  })
-
-  # Main output
-  output$main_output <- renderUI({
-    req(ref_data())
-
-    if (!has_run()) {
-      return(div(class = "alert alert-secondary",
-                 icon("play-circle"),
-                 " Click 'Run Analysis' to generate results."))
-    }
-
-    if (input$analysis_type == "pca") {
-      req(pca_result())
-      tagList(
-        h4("Principal Component Analysis"),
-        plotlyOutput("pca_plot", height = "600px"),
-        hr(),
-        h5("Variance Explained"),
-        plotlyOutput("variance_plot", height = "300px")
-      )
-    } else {
-      req(knn_result())
-      req(input$knn_target)
-      tagList(
-        h4("k-Nearest Neighbors"),
-        plotlyOutput("knn_plot", height = "500px"),
-        hr(),
-        h5("Distance Table"),
-        tableOutput("knn_table")
-      )
-    }
-  })
-
   # PCA plot
   output$pca_plot <- renderPlotly({
+    req(has_run())
     req(pca_result())
     req(ref_data())
     g25_plot_pca(
@@ -245,6 +252,7 @@ server <- function(input, output, session) {
 
   # Variance explained plot — fixed PC ordering
   output$variance_plot <- renderPlotly({
+    req(has_run())
     req(pca_result())
     th <- g25_get_theme(input$theme)
 
@@ -284,6 +292,7 @@ server <- function(input, output, session) {
 
   # kNN plot
   output$knn_plot <- renderPlotly({
+    req(has_run())
     req(knn_result())
     req(input$knn_target)
     g25_plot_knn(
@@ -296,6 +305,7 @@ server <- function(input, output, session) {
 
   # kNN table
   output$knn_table <- renderTable({
+    req(has_run())
     req(knn_result())
     req(input$knn_target)
 

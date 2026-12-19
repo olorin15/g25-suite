@@ -1,5 +1,4 @@
 # G25 Graph App - kNN Network
-# This file is included via ## file: app.R in graph.qmd
 
 library(shiny)
 library(bslib)
@@ -19,30 +18,30 @@ ui <- page_fillable(
     warning = "#e6c384",
     danger = "#e46876"
   ),
-  
+
   layout_sidebar(
     sidebar = sidebar(
       title = "Settings",
       width = 300,
-      
+
       h5("Data Upload"),
-      fileInput("data_file", 
+      fileInput("data_file",
                 "G25 Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload G25 coordinates file"),
-      
+
       hr(),
       h5("Network Parameters"),
       sliderInput("k_neighbors", "Neighbors per sample (k)",
                   min = 1, max = 20, value = 5),
-      
+
       selectInput("layout", "Layout Algorithm",
                   choices = c("Force-directed (Fruchterman-Reingold)" = "fr",
                               "Stress majorization" = "stress",
                               "Kamada-Kawai" = "kk",
                               "Circle" = "circle"),
                   selected = "fr"),
-      
+
       sliderInput("edge_threshold", "Max edge distance",
                   min = 0, max = 1, value = 0.5, step = 0.05),
 
@@ -61,17 +60,33 @@ ui <- page_fillable(
                               "Material" = "material"),
                   selected = "kanagawa")
     ),
-    
+
     div(
       class = "p-3",
       uiOutput("status"),
-      uiOutput("main_output")
+
+      conditionalPanel(
+        condition = "output.show_placeholder == true",
+        div(class = "alert alert-secondary",
+            icon("play-circle"),
+            " Click 'Build Network' to generate the graph.")
+      ),
+
+      conditionalPanel(
+        condition = "output.show_results == true",
+        uiOutput("network_stats"),
+        h4("kNN Network Graph"),
+        plotlyOutput("network_plot", height = "700px"),
+        hr(),
+        h4("Edge List (Top 20 by distance)"),
+        tableOutput("edge_table")
+      )
     )
   )
 )
 
 server <- function(input, output, session) {
-  
+
   dataset <- reactive({
     req(input$data_file)
     tryCatch({
@@ -87,7 +102,7 @@ server <- function(input, output, session) {
       NULL
     })
   })
-  
+
   output$status <- renderUI({
     if (is.null(dataset())) {
       div(class = "alert alert-info",
@@ -98,7 +113,22 @@ server <- function(input, output, session) {
           sprintf(" Loaded %d samples", nrow(dataset())))
     }
   })
-  
+
+  has_run <- reactiveVal(FALSE)
+  observeEvent(input$run_btn, {
+    has_run(TRUE)
+  })
+
+  output$show_placeholder <- reactive({
+    !is.null(dataset()) && !has_run()
+  })
+  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
+
+  output$show_results <- reactive({
+    has_run()
+  })
+  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
+
   graph_data <- eventReactive(input$run_btn, {
     req(dataset())
 
@@ -142,42 +172,20 @@ server <- function(input, output, session) {
     })
   })
 
-  has_run <- reactiveVal(FALSE)
-  observeEvent(input$run_btn, {
-    has_run(TRUE)
-  })
-
-  output$main_output <- renderUI({
-    req(dataset())
-
-    if (!has_run()) {
-      return(div(class = "alert alert-secondary",
-                 icon("play-circle"),
-                 " Click 'Build Network' to generate the graph."))
-    }
-
+  output$network_stats <- renderUI({
+    req(has_run())
     req(graph_data())
-
     gd <- graph_data()
-    n_nodes <- nrow(gd$nodes)
-    n_edges <- nrow(gd$edges)
-
-    tagList(
-      div(class = "alert alert-secondary",
-          sprintf("Network: %d nodes, %d edges", n_nodes, n_edges)),
-      h4("kNN Network Graph"),
-      plotlyOutput("network_plot", height = "700px"),
-      hr(),
-      h4("Edge List (Top 20 by distance)"),
-      tableOutput("edge_table")
-    )
+    div(class = "alert alert-secondary",
+        sprintf("Network: %d nodes, %d edges", nrow(gd$nodes), nrow(gd$edges)))
   })
-  
+
   output$network_plot <- renderPlotly({
+    req(has_run())
     req(graph_data())
-    
+
     gd <- graph_data()
-    
+
     g25_plot_network(
       edges = gd$edges,
       nodes = gd$nodes,
@@ -185,10 +193,11 @@ server <- function(input, output, session) {
       layout = input$layout
     )
   })
-  
+
   output$edge_table <- renderTable({
+    req(has_run())
     req(graph_data())
-    
+
     edges <- graph_data()$edges
     edges <- edges[order(edges$distance), ]
     edges$distance <- round(edges$distance, 4)
