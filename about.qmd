@@ -108,7 +108,7 @@ Once you have your G25 coordinates file, choose the right tool for your analysis
 | **[G25 Explore](apps/explore.qmd)** | Finding closest populations | PCA visualization + k-nearest neighbors |
 | **[G25 Cluster](apps/cluster.qmd)** | Understanding group structure | Hierarchical clustering + dendrograms |
 | **[G25 Graph](apps/graph.qmd)** | Visualizing relationships | Network graph of nearest neighbors |
-| **[G25 Predict](apps/predict.qmd)** | Ancestry composition | XGBoost machine learning classification |
+| **[G25 Predict](apps/predict.qmd)** | Ancestry composition | LDA or kNN classification |
 
 ## Using Reference Datasets
 

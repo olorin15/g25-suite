@@ -10,7 +10,7 @@ This directory contains sample G25 datasets for testing and demonstration purpos
 | `ancient_ba_sample.csv` | Bronze Age ancient samples | 50 | Ancient DNA reference |
 | `pop_averages_sample.txt` | Population average coordinates | 50 | Population-level analysis |
 | `target_sample.csv` | Simulated personal samples | 3 | Target samples for kNN/predict |
-| `training_labeled_sample.csv` | Labeled training data | 120 | XGBoost training (6 populations) |
+| `training_labeled_sample.csv` | Labeled training data | 120 | Classifier training (6 populations) |
 
 ## Data Sources
 

@@ -1,5 +1,5 @@
 # G25 Predict App - Ancestry Classification (LDA + kNN)
-# Note: XGBoost cannot run in WebAssembly (requires shared memory).
+# Note: XGBoost cannot run in WebAssembly. Using LDA + kNN instead.
 # Using LDA (MASS package) and kNN classification instead.
 
 library(shiny)
@@ -169,14 +169,20 @@ server <- function(input, output, session) {
         return(NULL)
       }
 
-      # Check minimum samples per class (LDA needs >= 2 per class)
+      # Filter out classes with fewer than 2 samples (LDA requirement).
+      # Show a warning instead of rejecting the entire dataset.
       class_counts <- table(df$label)
-      if (any(class_counts < 2)) {
-        bad_classes <- names(class_counts)[class_counts < 2]
+      small_classes <- names(class_counts)[class_counts < 2]
+      if (length(small_classes) > 0) {
         showNotification(
-          paste("Classes with fewer than 2 samples:", paste(bad_classes, collapse = ", ")),
-          type = "error"
+          paste("Dropping classes with <2 samples:", paste(small_classes, collapse = ", ")),
+          type = "warning"
         )
+        df <- df[df$label %in% names(class_counts)[class_counts >= 2], ]
+      }
+
+      if (nrow(df) < 10) {
+        showNotification("Fewer than 10 samples remain after filtering", type = "error")
         return(NULL)
       }
 

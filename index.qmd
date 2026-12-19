@@ -57,7 +57,7 @@ Build a **network graph** from k-nearest neighbors. See which populations are mo
 
 ::: {.feature-card}
 ### 🎯 G25 Predict
-Use **XGBoost** machine learning to predict ancestral components. Train on reference populations and get probability estimates for your target samples.
+Use **LDA** or **kNN** classification to predict ancestral components. Train on reference populations and get probability estimates for your target samples.
 
 [Open G25 Predict →](apps/predict.qmd)
 :::

@@ -964,7 +964,7 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
     )
 }
 
-#' Create an interactive bar chart for XGBoost predictions
+#' Create an interactive bar chart for ancestry classification predictions
 #' @param predictions Data frame with columns: sample, class, probability
 #' @param sample_name Name of the sample to plot
 #' @param theme_name Color theme name

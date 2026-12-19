@@ -11,7 +11,7 @@ Interactive, browser-based tools for analyzing genetic ancestry data using **Glo
 - **🔍 G25 Explore** — PCA visualization + k-nearest neighbors analysis
 - **🌳 G25 Cluster** — Hierarchical clustering with interactive dendrograms
 - **🕸️ G25 Graph** — Network graphs from kNN relationships
-- **🎯 G25 Predict** — XGBoost ancestry classification
+- **🎯 G25 Predict** — LDA + kNN ancestry classification
 
 All apps support:
 - 📤 Upload your own G25 datasets (CSV/TXT)
@@ -47,7 +47,7 @@ g25-suite/
 │   ├── explore.qmd          # G25 Explore app (PCA + kNN)
 │   ├── cluster.qmd          # G25 Cluster app (hierarchical)
 │   ├── graph.qmd            # G25 Graph app (network)
-│   └── predict.qmd          # G25 Predict app (XGBoost)
+│   └── predict.qmd          # G25 Predict app (LDA + kNN)
 ├── R/
 │   └── g25_utils.R          # Shared R utilities (themes, parsing, plots)
 ├── styles/

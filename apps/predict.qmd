@@ -1,6 +1,6 @@
 ---
 title: "G25 Predict"
-subtitle: "XGBoost Classification"
+subtitle: "Ancestry Classification (LDA + kNN)"
 page-layout: full
 sidebar: false
 toc: false
@@ -11,19 +11,19 @@ filters:
 ::: {.app-header}
 # 🎯 G25 Predict
 
-Use **XGBoost** gradient boosting to predict ancestral components of your target samples. Train a model on labeled reference populations, then classify your unknown samples.
+Predict ancestral components of your target samples using **LDA** (Linear Discriminant Analysis) or **kNN** classification. Train on labeled reference populations, then classify your unknown samples with probability estimates.
 :::
 
 ## How to use
 
 1. **Upload training data** — Labeled G25 dataset (sample names include population labels)
 2. **Upload target samples** — Your unlabeled G25 coordinates to predict
-3. **Configure model** — Adjust XGBoost hyperparameters
+3. **Choose method** — LDA (default) or kNN classification
 4. **Train & Predict** — Run the model and view probability estimates
 5. **Export** — Download results as PNG or CSV
 
 ::: {.note-box .info}
-**Important:** XGBoost training can be computationally intensive. For large datasets (>1000 samples), training may take 30-60 seconds in the browser.
+**Note:** XGBoost is not available in WebAssembly. This app uses LDA (MASS package) and kNN classification, both of which run entirely in your browser.
 :::
 
 ```{.shinylive-r}
@@ -965,7 +965,7 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
     )
 }
 
-#' Create an interactive bar chart for XGBoost predictions
+#' Create an interactive bar chart for ancestry classification predictions
 #' @param predictions Data frame with columns: sample, class, probability
 #' @param sample_name Name of the sample to plot
 #' @param theme_name Color theme name
@@ -1071,7 +1071,7 @@ g25_file_input <- function(input_id, label) {
 
 
 # G25 Predict App - Ancestry Classification (LDA + kNN)
-# Note: XGBoost cannot run in WebAssembly (requires shared memory).
+# Note: XGBoost cannot run in WebAssembly. Using LDA + kNN instead.
 # Using LDA (MASS package) and kNN classification instead.
 
 library(shiny)
@@ -1241,14 +1241,20 @@ server <- function(input, output, session) {
         return(NULL)
       }
 
-      # Check minimum samples per class (LDA needs >= 2 per class)
+      # Filter out classes with fewer than 2 samples (LDA requirement).
+      # Show a warning instead of rejecting the entire dataset.
       class_counts <- table(df$label)
-      if (any(class_counts < 2)) {
-        bad_classes <- names(class_counts)[class_counts < 2]
+      small_classes <- names(class_counts)[class_counts < 2]
+      if (length(small_classes) > 0) {
         showNotification(
-          paste("Classes with fewer than 2 samples:", paste(bad_classes, collapse = ", ")),
-          type = "error"
+          paste("Dropping classes with <2 samples:", paste(small_classes, collapse = ", ")),
+          type = "warning"
         )
+        df <- df[df$label %in% names(class_counts)[class_counts >= 2], ]
+      }
+
+      if (nrow(df) < 10) {
+        showNotification("Fewer than 10 samples remain after filtering", type = "error")
         return(NULL)
       }
 
@@ -1496,14 +1502,20 @@ shinyApp(ui, server)
 
 ## About this analysis
 
-### Hyperparameters
+### Classification Methods
 
-| Parameter | Description | Tip |
-|-----------|-------------|-----|
-| **Boosting Rounds** | Number of trees to build | More = better fit but slower; 50-100 is usually enough |
-| **Tree Depth** | Maximum depth of each tree | Deeper = more complex patterns; 4-6 is typical |
-| **Learning Rate** | Step size for each boost | Lower = more robust but needs more rounds |
-| **Subsample** | Fraction of data per tree | 0.7-0.8 prevents overfitting |
+| Method | Description | Best for |
+|--------|-------------|----------|
+| **LDA** | Linear Discriminant Analysis — finds linear combinations of PCs that best separate classes | Clear population structure, well-separated groups |
+| **kNN** | k-Nearest Neighbors — class probabilities from weighted voting of nearest training samples | Local patterns, non-linear boundaries |
+
+### LDA
+
+LDA projects the 25-dimensional G25 data onto discriminant axes that maximize separation between population classes. Returns posterior probabilities for each class. Requires at least 2 samples per class.
+
+### kNN Classification
+
+For each target sample, finds the k nearest neighbors in the training set. Class probabilities are computed as inverse-distance-weighted fractions of neighbors belonging to each class. Adjust k to control smoothness — lower k = more local, higher k = smoother.
 
 ### Interpreting Results
 

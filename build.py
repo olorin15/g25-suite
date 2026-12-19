@@ -20,7 +20,7 @@ APPS = [
     ("explore", "explore_app.R", "G25 Explore", "PCA and k-Nearest Neighbors"),
     ("cluster", "cluster_app.R", "G25 Cluster", "Hierarchical Clustering"),
     ("graph", "graph_app.R", "G25 Graph", "kNN Network Analysis"),
-    ("predict", "predict_app.R", "G25 Predict", "XGBoost Classification"),
+    ("predict", "predict_app.R", "G25 Predict", "Ancestry Classification (LDA + kNN)"),
 ]
 
 # Template for app .qmd files
@@ -163,21 +163,27 @@ kNN finds the most genetically similar samples in your reference dataset to each
         },
         "predict": {
             "icon": "🎯",
-            "description": "Use **XGBoost** gradient boosting to predict ancestral components of your target samples. Train a model on labeled reference populations, then classify your unknown samples.",
+            "description": "Predict ancestral components of your target samples using **LDA** (Linear Discriminant Analysis) or **kNN** classification. Train on labeled reference populations, then classify your unknown samples with probability estimates.",
             "how_to_use": """1. **Upload training data** — Labeled G25 dataset (sample names include population labels)
 2. **Upload target samples** — Your unlabeled G25 coordinates to predict
-3. **Configure model** — Adjust XGBoost hyperparameters
+3. **Choose method** — LDA (default) or kNN classification
 4. **Train & Predict** — Run the model and view probability estimates
 5. **Export** — Download results as PNG or CSV""",
-            "note": "**Important:** XGBoost training can be computationally intensive. For large datasets (>1000 samples), training may take 30-60 seconds in the browser.",
-            "about": """### Hyperparameters
+            "note": "**Note:** XGBoost is not available in WebAssembly. This app uses LDA (MASS package) and kNN classification, both of which run entirely in your browser.",
+            "about": """### Classification Methods
 
-| Parameter | Description | Tip |
-|-----------|-------------|-----|
-| **Boosting Rounds** | Number of trees to build | More = better fit but slower; 50-100 is usually enough |
-| **Tree Depth** | Maximum depth of each tree | Deeper = more complex patterns; 4-6 is typical |
-| **Learning Rate** | Step size for each boost | Lower = more robust but needs more rounds |
-| **Subsample** | Fraction of data per tree | 0.7-0.8 prevents overfitting |
+| Method | Description | Best for |
+|--------|-------------|----------|
+| **LDA** | Linear Discriminant Analysis — finds linear combinations of PCs that best separate classes | Clear population structure, well-separated groups |
+| **kNN** | k-Nearest Neighbors — class probabilities from weighted voting of nearest training samples | Local patterns, non-linear boundaries |
+
+### LDA
+
+LDA projects the 25-dimensional G25 data onto discriminant axes that maximize separation between population classes. Returns posterior probabilities for each class. Requires at least 2 samples per class.
+
+### kNN Classification
+
+For each target sample, finds the k nearest neighbors in the training set. Class probabilities are computed as inverse-distance-weighted fractions of neighbors belonging to each class. Adjust k to control smoothness — lower k = more local, higher k = smoother.
 
 ### Interpreting Results
 
