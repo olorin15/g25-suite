@@ -306,7 +306,10 @@ server <- function(input, output, session) {
 
     result <- tryCatch({
       combined <- rbind(ref_mat, target_mat)
-      nn <- g25_knn(combined, k = min(input$knn_k + 1, nrow(combined) - 1))
+      # Always compute max neighbors (50) so slider changes take effect
+      # without needing to re-run
+      max_k <- min(51, nrow(combined) - 1)
+      nn <- g25_knn(combined, k = max_k)
 
       n_ref <- nrow(ref_mat)
       target_indices <- (n_ref + 1):nrow(combined)
