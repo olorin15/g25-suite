@@ -27,7 +27,6 @@ Apply **hierarchical clustering** to your G25 data and visualize the results as 
 
 ```{.shinylive-r}
 #| standalone: true
-#| viewerHeight: 1200
 
 g25_themes <- list(
   kanagawa = list(

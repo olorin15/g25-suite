@@ -28,7 +28,6 @@ Explore your G25 coordinates using **Principal Component Analysis (PCA)** and **
 
 ```{.shinylive-r}
 #| standalone: true
-#| viewerHeight: 1200
 
 g25_themes <- list(
   kanagawa = list(

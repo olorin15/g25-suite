@@ -50,7 +50,6 @@ filters:
 
 ```{{.shinylive-r}}
 #| standalone: true
-#| viewerHeight: 1200
 
 {utils_code}
 

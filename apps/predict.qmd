@@ -28,7 +28,6 @@ Use **XGBoost** gradient boosting to predict ancestral components of your target
 
 ```{.shinylive-r}
 #| standalone: true
-#| viewerHeight: 1200
 
 g25_themes <- list(
   kanagawa = list(

@@ -301,51 +301,48 @@ body.nav-fixed {
   border: 1px solid var(--accent5, #7e9cd8) !important;
 }
 
-/* === ShinyLive resizable frame === */
-/* The JS wraps each shinylive viewer in .shinylive-resizable-frame */
-.shinylive-resizable-frame {
+/* === ShinyLive resizable viewer === */
+/* Shinylive replaces <pre class="shinylive-r"> with <div class="shinylive-wrapper">
+   and mounts the React app inside it. The wrapper has no default CSS.
+   We removed viewerHeight from the QMD so no inline height is set on the
+   inner .shinylive-container — allowing CSS to control sizing. */
+.shinylive-wrapper {
   resize: vertical !important;
   overflow: hidden !important;
+  height: 700px !important;
   min-height: 400px !important;
   max-height: 95vh !important;
+  display: block !important;
+  width: 100% !important;
   border: 1px solid var(--accent5, #414868) !important;
   border-radius: 8px !important;
   position: relative !important;
-  display: block !important;
-  width: 100% !important;
   margin: 1rem 0 !important;
 }
 
-/* Make the iframe fill the frame completely */
-.shinylive-resizable-frame iframe {
-  width: 100% !important;
+/* Make the inner container fill the wrapper so the R app adjusts on resize */
+.shinylive-wrapper .shinylive-container {
   height: 100% !important;
-  border: none !important;
-  display: block !important;
+  min-height: 0 !important;
 }
 
-/* Also make any direct child div fill the frame */
-.shinylive-resizable-frame > div {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-/* Resize handle visual indicator */
-.shinylive-resizable-frame::after {
+/* Visual resize handle at bottom center */
+.shinylive-wrapper::after {
   content: '';
   position: absolute;
-  bottom: 2px;
+  bottom: 3px;
   left: 50%;
   transform: translateX(-50%);
-  width: 40px;
-  height: 4px;
+  width: 50px;
+  height: 5px;
   background: var(--accent6, #7aa2f7);
-  border-radius: 2px;
-  opacity: 0.4;
+  border-radius: 3px;
+  opacity: 0.35;
   pointer-events: none;
-  z-index: 11;
+  z-index: 100;
+  transition: opacity 0.2s ease;
 }
 
-.shinylive-resizable-frame:hover::after {
-  opacity: 0.8;
+.shinylive-wrapper:hover::after {
+  opacity: 0.9;
 }
