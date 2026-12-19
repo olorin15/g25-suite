@@ -287,18 +287,21 @@ g25_knn <- function(mat, k) {
 #' Create an interactive PCA scatter plot with plotly
 #' @param pca_result Result from prcomp()
 #' @param df Original data frame (for labels/groups)
+#' @param target_coords Projected target coordinates (from predict.prcomp), or NULL
+#' @param target_df Target data frame (for labels), or NULL
 #' @param pc_x PC for x-axis (default 1)
 #' @param pc_y PC for y-axis (default 2)
 #' @param theme_name Color theme name
 #' @param color_by Column name to color by (default: extracted group)
 #' @param show_labels Show text labels
 #' @return Plotly object
-g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
+g25_plot_pca <- function(pca_result, df, target_coords = NULL, target_df = NULL,
+                          pc_x = 1, pc_y = 2,
                           theme_name = "kanagawa",
                           color_by = NULL, show_labels = FALSE) {
   th <- g25_get_theme(theme_name)
   
-  # Get PCA coordinates
+  # Get PCA coordinates for reference samples
   coords <- as.data.frame(pca_result$x[, c(pc_x, pc_y)])
   colnames(coords) <- c("x", "y")
   coords$sample <- rownames(coords)
@@ -306,7 +309,7 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
   # Variance explained
   var_explained <- summary(pca_result)$importance[2, c(pc_x, pc_y)] * 100
   
-  # Add group coloring
+  # Add group coloring for reference samples
   if (is.null(color_by)) {
     coords$group <- g25_extract_group(coords$sample)
   } else if (color_by %in% colnames(df)) {
@@ -320,7 +323,7 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
   n_groups <- length(groups)
   colors <- g25_get_colors(theme_name, n_groups)
   
-  # Build plot
+  # Build plot — reference samples as circles
   p <- plotly::plot_ly()
 
   for (i in seq_along(groups)) {
@@ -337,7 +340,33 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
         color = colors[i],
         size = 8,
         opacity = 0.7,
+        symbol = "circle",
         line = list(color = th$bg, width = 1)
+      )
+    )
+  }
+  
+  # Add target samples as distinct diamonds
+  if (!is.null(target_coords) && !is.null(target_df)) {
+    target_df_coords <- as.data.frame(target_coords[, c(pc_x, pc_y)])
+    colnames(target_df_coords) <- c("x", "y")
+    target_df_coords$sample <- rownames(target_df_coords)
+    target_df_coords$group <- "Target"
+    
+    p <- p %>% plotly::add_markers(
+      data = target_df_coords,
+      x = ~x, y = ~y,
+      name = "Target",
+      text = ~sample,
+      hovertemplate = paste0("<b>%{text}</b> (TARGET)<br>",
+                             "PC", pc_x, ": %{x:.4f}<br>",
+                             "PC", pc_y, ": %{y:.4f}<extra></extra>"),
+      marker = list(
+        color = th$colors[2],
+        size = 14,
+        symbol = "diamond",
+        opacity = 1.0,
+        line = list(color = th$fg, width = 2)
       )
     )
   }
@@ -353,6 +382,18 @@ g25_plot_pca <- function(pca_result, df, pc_x = 1, pc_y = 2,
       showlegend = FALSE,
       hoverinfo = "skip"
     )
+    
+    if (!is.null(target_coords) && !is.null(target_df)) {
+      p <- p %>% plotly::add_text(
+        data = target_df_coords,
+        x = ~x, y = ~y,
+        text = ~sample,
+        textposition = "bottom center",
+        textfont = list(color = th$colors[2], size = 11),
+        showlegend = FALSE,
+        hoverinfo = "skip"
+      )
+    }
   }
   
   # Layout

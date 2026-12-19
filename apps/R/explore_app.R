@@ -262,6 +262,7 @@ server <- function(input, output, session) {
   # PCA analysis — computed in observeEvent, stored in reactiveVal.
   # Reading pca_result_val() NEVER triggers computation (unlike eventReactive).
   pca_result_val <- reactiveVal(NULL)
+  pca_target_val <- reactiveVal(NULL)
 
   observeEvent(run_trigger(), {
     if (input$analysis_type != "pca") return()
@@ -274,6 +275,21 @@ server <- function(input, output, session) {
       NULL
     })
     pca_result_val(result)
+
+    # Project target samples onto the PCA space
+    if (!is.null(result) && !is.null(target_data())) {
+      target_mat <- g25_to_matrix(target_data())
+      # predict.prcomp handles centering/scaling using the reference parameters
+      target_proj <- tryCatch({
+        predict(result, newdata = target_mat)
+      }, error = function(e) {
+        showNotification(paste("Target projection error:", e$message), type = "warning")
+        NULL
+      })
+      pca_target_val(target_proj)
+    } else {
+      pca_target_val(NULL)
+    }
   })
 
   # kNN analysis — computed in observeEvent, stored in reactiveVal
@@ -335,6 +351,8 @@ server <- function(input, output, session) {
     g25_plot_pca(
       result,
       ref_data(),
+      target_coords = pca_target_val(),
+      target_df = target_data(),
       pc_x = input$pc_x,
       pc_y = input$pc_y,
       theme_name = input$theme,
