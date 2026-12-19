@@ -301,62 +301,21 @@ body.nav-fixed {
   border: 1px solid var(--accent5, #7e9cd8) !important;
 }
 
-/* === ShinyLive resizable viewer === */
-/* JS adds a drag handle to each .shinylive-wrapper (see _quarto.yml).
-   The wrapper's height is adjusted by dragging the handle.
-   The inner .shinylive-container fills the wrapper (height: 100%). */
+/* === ShinyLive viewer: fixed height === */
 .shinylive-wrapper {
   overflow: hidden !important;
-  height: 700px !important;
-  min-height: 400px !important;
-  max-height: 95vh !important;
+  height: 1920px !important;
+  min-height: 1920px !important;
   display: block !important;
   width: 100% !important;
   border: 1px solid var(--accent5, #414868) !important;
-  border-radius: 8px 8px 0 0 !important;
+  border-radius: 8px !important;
   position: relative !important;
-  margin: 1rem 0 0 0 !important;
+  margin: 1rem 0 !important;
 }
 
-/* Make the inner container fill the wrapper so the R app adjusts on resize */
+/* Make the inner container fill the wrapper */
 .shinylive-wrapper .shinylive-container {
   height: 100% !important;
   min-height: 0 !important;
-}
-
-/* Drag handle created by JS */
-.shinylive-drag-handle {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  height: 24px !important;
-  background: var(--bg-alt, #1f2335) !important;
-  border: 1px solid var(--accent5, #414868) !important;
-  border-top: none !important;
-  border-radius: 0 0 8px 8px !important;
-  cursor: ns-resize !important;
-  user-select: none !important;
-  touch-action: none !important;
-  margin: 0 0 1rem 0 !important;
-  position: relative !important;
-  z-index: 100 !important;
-}
-
-.shinylive-drag-handle::before {
-  content: '';
-  width: 50px;
-  height: 4px;
-  background: var(--accent6, #7aa2f7);
-  border-radius: 2px;
-  opacity: 0.5;
-  transition: opacity 0.2s ease;
-}
-
-.shinylive-drag-handle:hover::before,
-.shinylive-drag-handle.dragging::before {
-  opacity: 1;
-}
-
-.shinylive-drag-handle.dragging {
-  background: var(--accent5, #414868) !important;
 }
