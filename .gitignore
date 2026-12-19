@@ -30,3 +30,4 @@ jupyterlab.log
 # Stray HTML files (Quarto sometimes creates these during render)
 # Source files are .qmd; all HTML output goes to _site/ (already ignored above)
 *.html
+site_libs/

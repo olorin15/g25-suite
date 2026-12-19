@@ -77,9 +77,13 @@ ui <- page_fillable(
 
       h5("Data Upload"),
       fileInput("data_file",
-                "G25 Dataset",
+                "Reference Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
-                placeholder = "Upload G25 coordinates file"),
+                placeholder = "Upload reference G25 file"),
+      fileInput("target_file",
+                "Target Samples (optional)",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload your G25 file"),
 
       hr(),
       h5("Network Parameters"),
@@ -147,14 +151,33 @@ server <- function(input, output, session) {
     })
   })
 
+  target_data <- reactive({
+    req(input$target_file)
+    tryCatch({
+      df <- g25_parse_file(input$target_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing target file:", e$message), type = "error")
+      NULL
+    })
+  })
+
   output$status <- renderUI({
     if (is.null(dataset())) {
       div(class = "alert alert-info",
-          icon("info-circle"), " Please upload a G25 dataset to begin.")
+          icon("info-circle"), " Please upload a reference dataset to begin.")
     } else {
+      n_ref <- nrow(dataset())
+      n_target <- if (!is.null(target_data())) nrow(target_data()) else 0
       div(class = "alert alert-success",
           icon("check-circle"),
-          sprintf(" Loaded %d samples", nrow(dataset())))
+          sprintf(" Loaded %d reference samples", n_ref),
+          if (n_target > 0) sprintf(" and %d target samples", n_target) else "")
     }
   })
 
@@ -176,11 +199,24 @@ server <- function(input, output, session) {
 
   # Graph data — computed in observeEvent, stored in reactiveVal
   graph_data_val <- reactiveVal(NULL)
+  target_names_val <- reactiveVal(NULL)
 
   observeEvent(run_trigger(), {
     if (is.null(dataset())) return()
 
-    mat <- g25_to_matrix(dataset())
+    # Combine reference + target data
+    ref_df <- dataset()
+    tgt_df <- target_data()
+
+    if (!is.null(tgt_df)) {
+      combined_df <- rbind(ref_df, tgt_df)
+      target_names <- tgt_df$sample
+    } else {
+      combined_df <- ref_df
+      target_names <- NULL
+    }
+
+    mat <- g25_to_matrix(combined_df)
     n <- nrow(mat)
     k <- min(input$k_neighbors, n - 1)
 
@@ -221,6 +257,7 @@ server <- function(input, output, session) {
       NULL
     })
     graph_data_val(result)
+    target_names_val(target_names)
   })
 
   output$network_stats <- renderUI({
@@ -245,7 +282,8 @@ server <- function(input, output, session) {
       edges = gd$edges,
       nodes = gd$nodes,
       theme_name = input$theme,
-      layout = input$layout
+      layout = input$layout,
+      target_samples = target_names_val()
     )
   })
 

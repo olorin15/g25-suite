@@ -812,9 +812,11 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
 #' @param nodes Data frame with column: id (node names)
 #' @param theme_name Color theme name
 #' @param layout Layout algorithm: "stress", "fr", "kk", "circle"
+#' @param target_samples Character vector of sample names to highlight as
+#'   targets (diamond markers, accent color, larger size). NULL for none.
 #' @return Plotly object
 g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
-                              layout = "stress") {
+                              layout = "stress", target_samples = NULL) {
   th <- g25_get_theme(theme_name)
   
   # Build igraph object
@@ -839,6 +841,7 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
     y = coords[, 2]
   )
   node_df$group <- g25_extract_group(node_df$id)
+  node_df$is_target <- if (!is.null(target_samples)) node_df$id %in% target_samples else FALSE
   
   # Edge data
   edge_list <- igraph::as_edgelist(g)
@@ -854,10 +857,12 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
   )
   
   # Colors for nodes
-  groups <- unique(node_df$group)
+  groups <- unique(node_df$group[!node_df$is_target])
   n_groups <- length(groups)
-  colors <- g25_get_colors(theme_name, n_groups)
+  colors <- g25_get_colors(theme_name, max(n_groups, 1))
   node_df$color <- colors[match(node_df$group, groups)]
+  # Target nodes get accent color
+  node_df$color[node_df$is_target] <- th$colors[2]
   
   # Build plot
   p <- plotly::plot_ly()
@@ -887,19 +892,42 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
     }
   }
   
-  # Add nodes
-  for (grp in groups) {
-    grp_nodes <- node_df[node_df$group == grp, ]
+  # Add reference nodes (circles, grouped by population)
+  ref_nodes <- node_df[!node_df$is_target, ]
+  if (nrow(ref_nodes) > 0) {
+    ref_groups <- unique(ref_nodes$group)
+    for (grp in ref_groups) {
+      grp_nodes <- ref_nodes[ref_nodes$group == grp, ]
+      p <- p %>% plotly::add_markers(
+        data = grp_nodes,
+        x = ~x, y = ~y,
+        name = grp,
+        text = ~id,
+        hovertemplate = "<b>%{text}</b><extra></extra>",
+        marker = list(
+          color = grp_nodes$color[1],
+          size = 10,
+          symbol = "circle",
+          line = list(color = th$bg, width = 2)
+        )
+      )
+    }
+  }
+  
+  # Add target nodes (diamonds, accent color, larger)
+  tgt_nodes <- node_df[node_df$is_target, ]
+  if (nrow(tgt_nodes) > 0) {
     p <- p %>% plotly::add_markers(
-      data = grp_nodes,
+      data = tgt_nodes,
       x = ~x, y = ~y,
-      name = grp,
+      name = "Target",
       text = ~id,
-      hovertemplate = "<b>%{text}</b><extra></extra>",
+      hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
       marker = list(
-        color = grp_nodes$color[1],
-        size = 10,
-        line = list(color = th$bg, width = 2)
+        color = th$colors[2],
+        size = 18,
+        symbol = "diamond",
+        line = list(color = th$fg, width = 2)
       )
     )
   }

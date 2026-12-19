@@ -811,9 +811,11 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
 #' @param nodes Data frame with column: id (node names)
 #' @param theme_name Color theme name
 #' @param layout Layout algorithm: "stress", "fr", "kk", "circle"
+#' @param target_samples Character vector of sample names to highlight as
+#'   targets (diamond markers, accent color, larger size). NULL for none.
 #' @return Plotly object
 g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
-                              layout = "stress") {
+                              layout = "stress", target_samples = NULL) {
   th <- g25_get_theme(theme_name)
   
   # Build igraph object
@@ -838,6 +840,7 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
     y = coords[, 2]
   )
   node_df$group <- g25_extract_group(node_df$id)
+  node_df$is_target <- if (!is.null(target_samples)) node_df$id %in% target_samples else FALSE
   
   # Edge data
   edge_list <- igraph::as_edgelist(g)
@@ -853,10 +856,12 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
   )
   
   # Colors for nodes
-  groups <- unique(node_df$group)
+  groups <- unique(node_df$group[!node_df$is_target])
   n_groups <- length(groups)
-  colors <- g25_get_colors(theme_name, n_groups)
+  colors <- g25_get_colors(theme_name, max(n_groups, 1))
   node_df$color <- colors[match(node_df$group, groups)]
+  # Target nodes get accent color
+  node_df$color[node_df$is_target] <- th$colors[2]
   
   # Build plot
   p <- plotly::plot_ly()
@@ -886,19 +891,42 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
     }
   }
   
-  # Add nodes
-  for (grp in groups) {
-    grp_nodes <- node_df[node_df$group == grp, ]
+  # Add reference nodes (circles, grouped by population)
+  ref_nodes <- node_df[!node_df$is_target, ]
+  if (nrow(ref_nodes) > 0) {
+    ref_groups <- unique(ref_nodes$group)
+    for (grp in ref_groups) {
+      grp_nodes <- ref_nodes[ref_nodes$group == grp, ]
+      p <- p %>% plotly::add_markers(
+        data = grp_nodes,
+        x = ~x, y = ~y,
+        name = grp,
+        text = ~id,
+        hovertemplate = "<b>%{text}</b><extra></extra>",
+        marker = list(
+          color = grp_nodes$color[1],
+          size = 10,
+          symbol = "circle",
+          line = list(color = th$bg, width = 2)
+        )
+      )
+    }
+  }
+  
+  # Add target nodes (diamonds, accent color, larger)
+  tgt_nodes <- node_df[node_df$is_target, ]
+  if (nrow(tgt_nodes) > 0) {
     p <- p %>% plotly::add_markers(
-      data = grp_nodes,
+      data = tgt_nodes,
       x = ~x, y = ~y,
-      name = grp,
+      name = "Target",
       text = ~id,
-      hovertemplate = "<b>%{text}</b><extra></extra>",
+      hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
       marker = list(
-        color = grp_nodes$color[1],
-        size = 10,
-        line = list(color = th$bg, width = 2)
+        color = th$colors[2],
+        size = 18,
+        symbol = "diamond",
+        line = list(color = th$fg, width = 2)
       )
     )
   }
@@ -1117,9 +1145,13 @@ ui <- page_fillable(
 
       h5("Data Upload"),
       fileInput("data_file",
-                "G25 Dataset",
+                "Reference Dataset",
                 accept = c(".csv", ".txt", ".tsv"),
-                placeholder = "Upload G25 coordinates file"),
+                placeholder = "Upload reference G25 file"),
+      fileInput("target_file",
+                "Target Samples (optional)",
+                accept = c(".csv", ".txt", ".tsv"),
+                placeholder = "Upload your G25 file"),
 
       hr(),
       h5("Network Parameters"),
@@ -1187,14 +1219,33 @@ server <- function(input, output, session) {
     })
   })
 
+  target_data <- reactive({
+    req(input$target_file)
+    tryCatch({
+      df <- g25_parse_file(input$target_file$datapath)
+      valid <- g25_validate(df)
+      if (!valid$valid) {
+        showNotification(valid$message, type = "error")
+        return(NULL)
+      }
+      df
+    }, error = function(e) {
+      showNotification(paste("Error parsing target file:", e$message), type = "error")
+      NULL
+    })
+  })
+
   output$status <- renderUI({
     if (is.null(dataset())) {
       div(class = "alert alert-info",
-          icon("info-circle"), " Please upload a G25 dataset to begin.")
+          icon("info-circle"), " Please upload a reference dataset to begin.")
     } else {
+      n_ref <- nrow(dataset())
+      n_target <- if (!is.null(target_data())) nrow(target_data()) else 0
       div(class = "alert alert-success",
           icon("check-circle"),
-          sprintf(" Loaded %d samples", nrow(dataset())))
+          sprintf(" Loaded %d reference samples", n_ref),
+          if (n_target > 0) sprintf(" and %d target samples", n_target) else "")
     }
   })
 
@@ -1216,11 +1267,24 @@ server <- function(input, output, session) {
 
   # Graph data — computed in observeEvent, stored in reactiveVal
   graph_data_val <- reactiveVal(NULL)
+  target_names_val <- reactiveVal(NULL)
 
   observeEvent(run_trigger(), {
     if (is.null(dataset())) return()
 
-    mat <- g25_to_matrix(dataset())
+    # Combine reference + target data
+    ref_df <- dataset()
+    tgt_df <- target_data()
+
+    if (!is.null(tgt_df)) {
+      combined_df <- rbind(ref_df, tgt_df)
+      target_names <- tgt_df$sample
+    } else {
+      combined_df <- ref_df
+      target_names <- NULL
+    }
+
+    mat <- g25_to_matrix(combined_df)
     n <- nrow(mat)
     k <- min(input$k_neighbors, n - 1)
 
@@ -1261,6 +1325,7 @@ server <- function(input, output, session) {
       NULL
     })
     graph_data_val(result)
+    target_names_val(target_names)
   })
 
   output$network_stats <- renderUI({
@@ -1285,7 +1350,8 @@ server <- function(input, output, session) {
       edges = gd$edges,
       nodes = gd$nodes,
       theme_name = input$theme,
-      layout = input$layout
+      layout = input$layout,
+      target_samples = target_names_val()
     )
   })
 
