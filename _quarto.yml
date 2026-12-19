@@ -98,85 +98,89 @@ format:
             createThemeSwitcher();
           }
 
-          // === ShinyLive viewer height controls ===
-          // Add +/- buttons below each shinylive viewer to adjust height.
-          // More reliable than CSS resize since shinylive uses iframes/shadow DOM.
-          function addHeightControls() {
-            // Find all shinylive code blocks and their containers
-            document.querySelectorAll('pre.shinylive-r, pre.shinylive-python, div[class*="shinylive"]').forEach(function(el) {
-              // Find the actual viewer container (parent or sibling)
-              let container = el;
-              // Walk up to find a reasonable container
-              while (container.parentElement && container.parentElement.tagName !== 'BODY' &&
-                     container.offsetHeight < 200) {
-                container = container.parentElement;
-              }
+          // === ShinyLive resizable frame ===
+          // Wrap each shinylive viewer in a CSS-resizable container.
+          // The R app inside adjusts via iframe resize events.
+          function makeShinyliveResizable() {
+            document.querySelectorAll('pre.shinylive-r, pre.shinylive-python').forEach(function(pre) {
+              // Skip if already wrapped
+              if (pre.parentElement && pre.parentElement.classList.contains('shinylive-resizable-frame')) return;
 
-              // Check if controls already added
-              if (container.dataset.heightControlsAdded) return;
-              container.dataset.heightControlsAdded = 'true';
+              // Create resizable wrapper
+              const frame = document.createElement('div');
+              frame.className = 'shinylive-resizable-frame';
+              frame.style.cssText = [
+                'resize: vertical',
+                'overflow: hidden',
+                'min-height: 400px',
+                'max-height: 95vh',
+                'border: 1px solid var(--accent5, #414868)',
+                'border-radius: 8px',
+                'position: relative',
+                'display: block',
+                'width: 100%'
+              ].join(';');
 
-              // Create control bar
-              const controls = document.createElement('div');
-              controls.className = 'shinylive-height-controls';
-              controls.style.cssText = 'display:flex;justify-content:center;gap:8px;padding:6px;background:var(--bg-alt,#1f2335);border-top:1px solid var(--accent5,#414868);';
+              // Insert wrapper before the pre element
+              pre.parentElement.insertBefore(frame, pre);
+              // Move the pre into the wrapper
+              frame.appendChild(pre);
 
-              const btnStyle = 'background:var(--bg,#1a1b26);color:var(--fg,#c0caf5);border:1px solid var(--accent5,#414868);border-radius:4px;padding:4px 12px;cursor:pointer;font-size:14px;';
+              // Add a visual resize handle at the bottom
+              const handle = document.createElement('div');
+              handle.className = 'shinylive-resize-handle';
+              handle.style.cssText = [
+                'position: absolute',
+                'bottom: 0',
+                'left: 0',
+                'right: 0',
+                'height: 8px',
+                'background: linear-gradient(to bottom, transparent, var(--accent5, #414868))',
+                'cursor: ns-resize',
+                'z-index: 10',
+                'pointer-events: none'
+              ].join(';');
+              frame.appendChild(handle);
 
-              const decBtn = document.createElement('button');
-              decBtn.textContent = '− Height';
-              decBtn.style.cssText = btnStyle;
-
-              const incBtn = document.createElement('button');
-              incBtn.textContent = '+ Height';
-              incBtn.style.cssText = btnStyle;
-
-              const label = document.createElement('span');
-              label.style.cssText = 'color:var(--fg,#c0caf5);font-size:12px;align-self:center;min-width:60px;text-align:center;';
-              label.textContent = container.offsetHeight + 'px';
-
-              function updateLabel() {
-                label.textContent = container.offsetHeight + 'px';
-              }
-
-              decBtn.addEventListener('click', function() {
-                const h = Math.max(300, container.offsetHeight - 100);
-                container.style.height = h + 'px';
-                container.style.minHeight = h + 'px';
-                updateLabel();
+              // When the frame is resized, notify the iframe inside
+              const resizeObserver = new ResizeObserver(function(entries) {
+                for (const entry of entries) {
+                  const iframe = entry.target.querySelector('iframe');
+                  if (iframe && iframe.contentWindow) {
+                    try {
+                      // Send resize event to iframe (same-origin)
+                      iframe.contentWindow.postMessage(
+                        { type: 'resize', width: entry.contentRect.width, height: entry.contentRect.height },
+                        '*'
+                      );
+                      // Also trigger a window resize event inside the iframe
+                      const evt = new Event('resize');
+                      iframe.contentWindow.dispatchEvent(evt);
+                    } catch (e) {
+                      // Cross-origin or not ready yet, ignore
+                    }
+                  }
+                }
               });
-
-              incBtn.addEventListener('click', function() {
-                const h = Math.min(window.innerHeight * 0.95, container.offsetHeight + 100);
-                container.style.height = h + 'px';
-                container.style.minHeight = h + 'px';
-                updateLabel();
-              });
-
-              controls.appendChild(decBtn);
-              controls.appendChild(label);
-              controls.appendChild(incBtn);
-
-              // Insert after the container
-              container.parentElement.insertBefore(controls, container.nextSibling);
+              resizeObserver.observe(frame);
             });
           }
 
           // Run on load and observe for dynamically added viewers
           if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', function() {
-              setTimeout(addHeightControls, 2000);
-              setTimeout(addHeightControls, 5000);
+              setTimeout(makeShinyliveResizable, 1000);
+              setTimeout(makeShinyliveResizable, 3000);
               const observer = new MutationObserver(function() {
-                setTimeout(addHeightControls, 500);
+                setTimeout(makeShinyliveResizable, 500);
               });
               observer.observe(document.body, { childList: true, subtree: true });
             });
           } else {
-            setTimeout(addHeightControls, 2000);
-            setTimeout(addHeightControls, 5000);
+            setTimeout(makeShinyliveResizable, 1000);
+            setTimeout(makeShinyliveResizable, 3000);
             const observer = new MutationObserver(function() {
-              setTimeout(addHeightControls, 500);
+              setTimeout(makeShinyliveResizable, 500);
             });
             observer.observe(document.body, { childList: true, subtree: true });
           }

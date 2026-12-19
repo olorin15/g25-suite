@@ -300,3 +300,52 @@ body.nav-fixed {
   color: var(--fg, #dcd7ba) !important;
   border: 1px solid var(--accent5, #7e9cd8) !important;
 }
+
+/* === ShinyLive resizable frame === */
+/* The JS wraps each shinylive viewer in .shinylive-resizable-frame */
+.shinylive-resizable-frame {
+  resize: vertical !important;
+  overflow: hidden !important;
+  min-height: 400px !important;
+  max-height: 95vh !important;
+  border: 1px solid var(--accent5, #414868) !important;
+  border-radius: 8px !important;
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  margin: 1rem 0 !important;
+}
+
+/* Make the iframe fill the frame completely */
+.shinylive-resizable-frame iframe {
+  width: 100% !important;
+  height: 100% !important;
+  border: none !important;
+  display: block !important;
+}
+
+/* Also make any direct child div fill the frame */
+.shinylive-resizable-frame > div {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Resize handle visual indicator */
+.shinylive-resizable-frame::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 4px;
+  background: var(--accent6, #7aa2f7);
+  border-radius: 2px;
+  opacity: 0.4;
+  pointer-events: none;
+  z-index: 11;
+}
+
+.shinylive-resizable-frame:hover::after {
+  opacity: 0.8;
+}
