@@ -801,7 +801,7 @@ library(shiny)
 library(bslib)
 library(plotly)
 
-# CSS injected INSIDE the shinylive iframe to fix plotly tooltips
+# CSS injected INSIDE the shinylive iframe: tooltips + fill height
 tooltip_css <- tags$style(HTML("
   .js-plotly-plot .plotly .hoverlayer .hovertext rect,
   .plotly .hoverlayer .hovertext rect,
@@ -820,6 +820,33 @@ tooltip_css <- tags$style(HTML("
   .hoverlayer .hovertext path {
     fill: #1f1f28 !important;
     stroke: #7e9cd8 !important;
+  }
+
+  /* Fill the iframe height — page_fillable + layout_sidebar + content div */
+  html, body {
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body > div {
+    height: 100% !important;
+  }
+  .bslib-page-fill,
+  .page-fill,
+  .bslib-sidebar-layout,
+  .sidebar-layout {
+    height: 100% !important;
+    min-height: 100% !important;
+  }
+  .bslib-sidebar-layout > .main,
+  .bslib-sidebar-layout > .content,
+  .sidebar-layout > .main {
+    height: 100% !important;
+    overflow-y: auto !important;
+  }
+  div.p-3 {
+    min-height: 100% !important;
+    box-sizing: border-box !important;
   }
 "))
 
