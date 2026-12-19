@@ -191,6 +191,14 @@ server <- function(input, output, session) {
     }
   })
 
+  # Also populate when switching to kNN (fallback for hidden panel timing)
+  observeEvent(input$analysis_type, {
+    if (input$analysis_type == "knn" && !is.null(target_data())) {
+      choices <- target_data()$sample
+      updateSelectInput(session, "knn_target", choices = choices)
+    }
+  })
+
   # Track whether analysis has been run
   has_run <- reactiveVal(FALSE)
   # Single trigger: both Run and Refresh increment this
@@ -224,30 +232,36 @@ server <- function(input, output, session) {
         " Click 'Run' to generate results.")
   })
 
-  # PCA analysis — triggered by run_trigger
-  pca_result <- eventReactive(run_trigger(), {
-    req(ref_data())
-    req(input$analysis_type == "pca")
+  # PCA analysis — computed in observeEvent, stored in reactiveVal.
+  # Reading pca_result_val() NEVER triggers computation (unlike eventReactive).
+  pca_result_val <- reactiveVal(NULL)
+
+  observeEvent(run_trigger(), {
+    if (input$analysis_type != "pca") return()
+    if (is.null(ref_data())) return()
     mat <- g25_to_matrix(ref_data())
-    tryCatch({
+    result <- tryCatch({
       prcomp(mat, center = TRUE, scale. = TRUE)
     }, error = function(e) {
       showNotification(paste("PCA error:", e$message), type = "error")
       NULL
     })
+    pca_result_val(result)
   })
 
-  # kNN analysis — triggered by run_trigger, requires target selection
-  knn_result <- eventReactive(run_trigger(), {
-    req(ref_data())
-    req(input$analysis_type == "knn")
-    req(target_data())
-    req(input$knn_target)
+  # kNN analysis — computed in observeEvent, stored in reactiveVal
+  knn_result_val <- reactiveVal(NULL)
+
+  observeEvent(run_trigger(), {
+    if (input$analysis_type != "knn") return()
+    if (is.null(ref_data())) return()
+    if (is.null(target_data())) return()
+    if (is.null(input$knn_target) || input$knn_target == "") return()
 
     ref_mat <- g25_to_matrix(ref_data())
     target_mat <- g25_to_matrix(target_data())
 
-    tryCatch({
+    result <- tryCatch({
       combined <- rbind(ref_mat, target_mat)
       nn <- g25_knn(combined, k = min(input$knn_k + 1, nrow(combined) - 1))
 
@@ -278,17 +292,21 @@ server <- function(input, output, session) {
       showNotification(paste("kNN error:", e$message), type = "error")
       NULL
     })
+    knn_result_val(result)
   })
 
   # PCA plot
   output$pca_plot <- renderPlotly({
-    run_trigger()  # Re-render on each trigger
-    req(has_run())
-    req(input$analysis_type == "pca")
-    req(pca_result())
-    req(ref_data())
+    run_trigger()  # Dependency: re-render when Run/Refresh clicked
+    validate(
+      need(has_run(), "Click 'Run' to generate results."),
+      need(input$analysis_type == "pca", "Select PCA analysis type."),
+      need(!is.null(ref_data()), "Please upload a reference dataset.")
+    )
+    result <- pca_result_val()
+    validate(need(!is.null(result), "PCA has not been run yet, or computation failed."))
     g25_plot_pca(
-      pca_result(),
+      result,
       ref_data(),
       pc_x = input$pc_x,
       pc_y = input$pc_y,
@@ -299,13 +317,16 @@ server <- function(input, output, session) {
 
   # Variance explained plot — fixed PC ordering
   output$variance_plot <- renderPlotly({
-    run_trigger()  # Re-render on each trigger
-    req(has_run())
-    req(input$analysis_type == "pca")
-    req(pca_result())
+    run_trigger()  # Dependency: re-render when Run/Refresh clicked
+    validate(
+      need(has_run(), "Click 'Run' to generate results."),
+      need(input$analysis_type == "pca", "Select PCA analysis type.")
+    )
+    result <- pca_result_val()
+    validate(need(!is.null(result), "PCA has not been run yet."))
     th <- g25_get_theme(input$theme)
 
-    var_exp <- summary(pca_result())$importance[2, 1:10] * 100
+    var_exp <- summary(result)$importance[2, 1:10] * 100
     pc_labels <- paste0("PC", 1:10)
 
     plot_ly(
@@ -341,16 +362,17 @@ server <- function(input, output, session) {
 
   # kNN plot
   output$knn_plot <- renderPlotly({
-    run_trigger()
+    run_trigger()  # Dependency: re-render when Run/Refresh clicked
     validate(
       need(has_run(), "Click 'Run' to generate results."),
       need(input$analysis_type == "knn", "Select kNN analysis type."),
       need(!is.null(target_data()), "kNN requires a target samples file. Please upload one."),
-      need(!is.null(input$knn_target) && input$knn_target != "", "Please select a target sample."),
-      need(!is.null(knn_result()), "kNN computation failed. Check your data.")
+      need(!is.null(input$knn_target) && input$knn_target != "", "Please select a target sample.")
     )
+    result <- knn_result_val()
+    validate(need(!is.null(result), "kNN has not been run yet, or computation failed."))
     g25_plot_knn(
-      knn_result(),
+      result,
       input$knn_target,
       theme_name = input$theme,
       top_n = input$knn_k
@@ -359,16 +381,17 @@ server <- function(input, output, session) {
 
   # kNN table
   output$knn_table <- renderTable({
-    run_trigger()
+    run_trigger()  # Dependency: re-render when Run/Refresh clicked
     validate(
       need(has_run(), "Click 'Run' to generate results."),
       need(input$analysis_type == "knn", "Select kNN analysis type."),
       need(!is.null(target_data()), "kNN requires a target samples file."),
-      need(!is.null(input$knn_target) && input$knn_target != "", "Please select a target sample."),
-      need(!is.null(knn_result()), "kNN computation failed.")
+      need(!is.null(input$knn_target) && input$knn_target != "", "Please select a target sample.")
     )
+    result <- knn_result_val()
+    validate(need(!is.null(result), "kNN has not been run yet."))
 
-    df <- knn_result()[knn_result()$target == input$knn_target, ]
+    df <- result[result$target == input$knn_target, ]
     df <- df[order(df$distance), ]
     df$distance <- round(df$distance, 4)
     head(df, input$knn_k)
