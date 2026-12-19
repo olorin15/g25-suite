@@ -302,12 +302,10 @@ body.nav-fixed {
 }
 
 /* === ShinyLive resizable viewer === */
-/* Shinylive replaces <pre class="shinylive-r"> with <div class="shinylive-wrapper">
-   and mounts the React app inside it. The wrapper has no default CSS.
-   We removed viewerHeight from the QMD so no inline height is set on the
-   inner .shinylive-container — allowing CSS to control sizing. */
+/* JS adds a drag handle to each .shinylive-wrapper (see _quarto.yml).
+   The wrapper's height is adjusted by dragging the handle.
+   The inner .shinylive-container fills the wrapper (height: 100%). */
 .shinylive-wrapper {
-  resize: vertical !important;
   overflow: hidden !important;
   height: 700px !important;
   min-height: 400px !important;
@@ -315,9 +313,9 @@ body.nav-fixed {
   display: block !important;
   width: 100% !important;
   border: 1px solid var(--accent5, #414868) !important;
-  border-radius: 8px !important;
+  border-radius: 8px 8px 0 0 !important;
   position: relative !important;
-  margin: 1rem 0 !important;
+  margin: 1rem 0 0 0 !important;
 }
 
 /* Make the inner container fill the wrapper so the R app adjusts on resize */
@@ -326,23 +324,39 @@ body.nav-fixed {
   min-height: 0 !important;
 }
 
-/* Visual resize handle at bottom center */
-.shinylive-wrapper::after {
+/* Drag handle created by JS */
+.shinylive-drag-handle {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 24px !important;
+  background: var(--bg-alt, #1f2335) !important;
+  border: 1px solid var(--accent5, #414868) !important;
+  border-top: none !important;
+  border-radius: 0 0 8px 8px !important;
+  cursor: ns-resize !important;
+  user-select: none !important;
+  touch-action: none !important;
+  margin: 0 0 1rem 0 !important;
+  position: relative !important;
+  z-index: 100 !important;
+}
+
+.shinylive-drag-handle::before {
   content: '';
-  position: absolute;
-  bottom: 3px;
-  left: 50%;
-  transform: translateX(-50%);
   width: 50px;
-  height: 5px;
+  height: 4px;
   background: var(--accent6, #7aa2f7);
-  border-radius: 3px;
-  opacity: 0.35;
-  pointer-events: none;
-  z-index: 100;
+  border-radius: 2px;
+  opacity: 0.5;
   transition: opacity 0.2s ease;
 }
 
-.shinylive-wrapper:hover::after {
-  opacity: 0.9;
+.shinylive-drag-handle:hover::before,
+.shinylive-drag-handle.dragging::before {
+  opacity: 1;
+}
+
+.shinylive-drag-handle.dragging {
+  background: var(--accent5, #414868) !important;
 }

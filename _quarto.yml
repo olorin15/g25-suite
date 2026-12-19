@@ -98,6 +98,73 @@ format:
             createThemeSwitcher();
           }
 
+          // === ShinyLive drag-to-resize handle ===
+          // Shinylive creates .shinylive-wrapper divs at runtime.
+          // Add a drag handle below each to adjust height.
+          function addDragHandles() {
+            document.querySelectorAll('.shinylive-wrapper').forEach(function(wrapper) {
+              // Skip if handle already exists
+              if (wrapper.nextElementSibling &&
+                  wrapper.nextElementSibling.classList.contains('shinylive-drag-handle')) return;
+
+              var handle = document.createElement('div');
+              handle.className = 'shinylive-drag-handle';
+              wrapper.parentNode.insertBefore(handle, wrapper.nextSibling);
+
+              var startY = 0;
+              var startHeight = 0;
+              var dragging = false;
+
+              function onPointerDown(e) {
+                dragging = true;
+                startY = e.clientY || e.touches[0].clientY;
+                startHeight = wrapper.offsetHeight;
+                handle.classList.add('dragging');
+                e.preventDefault();
+              }
+
+              function onPointerMove(e) {
+                if (!dragging) return;
+                var currentY = e.clientY || e.touches[0].clientY;
+                var delta = currentY - startY;
+                var newHeight = Math.max(400, Math.min(window.innerHeight * 0.95, startHeight + delta));
+                wrapper.style.height = newHeight + 'px';
+                wrapper.style.minHeight = newHeight + 'px';
+              }
+
+              function onPointerUp() {
+                dragging = false;
+                handle.classList.remove('dragging');
+              }
+
+              handle.addEventListener('mousedown', onPointerDown);
+              handle.addEventListener('touchstart', onPointerDown, { passive: false });
+              document.addEventListener('mousemove', onPointerMove);
+              document.addEventListener('touchmove', onPointerMove, { passive: false });
+              document.addEventListener('mouseup', onPointerUp);
+              document.addEventListener('touchend', onPointerUp);
+            });
+          }
+
+          // Run periodically since shinylive mounts apps asynchronously
+          if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function() {
+              setTimeout(addDragHandles, 1500);
+              setTimeout(addDragHandles, 4000);
+              var observer = new MutationObserver(function() {
+                setTimeout(addDragHandles, 500);
+              });
+              observer.observe(document.body, { childList: true, subtree: true });
+            });
+          } else {
+            setTimeout(addDragHandles, 1500);
+            setTimeout(addDragHandles, 4000);
+            var observer = new MutationObserver(function() {
+              setTimeout(addDragHandles, 500);
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+          }
+
           })();
           </script>
     toc: false
