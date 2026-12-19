@@ -121,7 +121,7 @@ ui <- page_fillable(
 
       uiOutput("network_stats"),
       h4("kNN Network Graph"),
-      plotlyOutput("network_plot", height = "700px"),
+      plotlyOutput("network_plot", height = "1200px"),
       hr(),
       h4("Edge List (Top 20 by distance)"),
       tableOutput("edge_table")

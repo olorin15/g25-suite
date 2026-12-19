@@ -129,7 +129,7 @@ ui <- page_fillable(
       h4("Prediction Results"),
       selectInput("selected_sample", "Select Sample to Visualize",
                   choices = NULL, selectize = FALSE),
-      plotlyOutput("prediction_plot", height = "500px"),
+      plotlyOutput("prediction_plot", height = "800px"),
       hr(),
       h4("All Predictions"),
       downloadButton("download_csv", "Download CSV"),

@@ -129,7 +129,7 @@ ui <- page_fillable(
       uiOutput("placeholder"),
 
       h4("Hierarchical Clustering Dendrogram"),
-      plotlyOutput("dendro_plot", height = "600px"),
+      plotlyOutput("dendro_plot", height = "1000px"),
 
       conditionalPanel(
         condition = "input.n_clusters > 0",

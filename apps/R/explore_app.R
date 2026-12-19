@@ -138,17 +138,17 @@ ui <- page_fillable(
       conditionalPanel(
         condition = "input.analysis_type == 'pca'",
         h4("Principal Component Analysis"),
-        plotlyOutput("pca_plot", height = "600px"),
+        plotlyOutput("pca_plot", height = "1000px"),
         hr(),
         h5("Variance Explained"),
-        plotlyOutput("variance_plot", height = "300px")
+        plotlyOutput("variance_plot", height = "400px")
       ),
 
       # kNN outputs — always in DOM
       conditionalPanel(
         condition = "input.analysis_type == 'knn'",
         h4("k-Nearest Neighbors"),
-        plotlyOutput("knn_plot", height = "500px"),
+        plotlyOutput("knn_plot", height = "800px"),
         hr(),
         h5("Distance Table"),
         tableOutput("knn_table")
