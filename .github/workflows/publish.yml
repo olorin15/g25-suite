@@ -26,12 +26,22 @@ jobs:
         with:
           version: release
 
-      # NOTE: The shinylive extension is vendored in _extensions/ with
-      # local patches for Quarto 1.11 compat (see _extensions/quarto-ext/shinylive/PATCHES.md).
-      # Do NOT run `quarto add quarto-ext/shinylive` — it would overwrite the patches.
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
 
-      # NOTE: No R needed — all R code runs in the browser via shinylive/WebAssembly.
-      # quarto render only processes markdown, it does not evaluate R code.
+      - name: Install shinylive R package
+        run: |
+          Rscript -e 'install.packages("shinylive", repos = "https://cloud.r-project.org")'
+        # The shinylive R package is needed at BUILD time by the Quarto
+        # extension to serialize app data. The app itself runs in the
+        # browser via WebAssembly.
+
+      # NOTE: The shinylive Quarto extension is vendored in _extensions/
+      # with local patches for Quarto 1.11 compat (see PATCHES.md).
+      # Do NOT run `quarto add quarto-ext/shinylive` — it would overwrite
+      # the patches.
 
       - name: Render Quarto project
         run: quarto render
