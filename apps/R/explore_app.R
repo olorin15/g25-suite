@@ -193,15 +193,17 @@ server <- function(input, output, session) {
 
   # Track whether analysis has been run
   has_run <- reactiveVal(FALSE)
-  refresh_count <- reactiveVal(0)
+  # Single trigger: both Run and Refresh increment this
+  run_trigger <- reactiveVal(0)
 
   observeEvent(input$run_btn, {
     has_run(TRUE)
+    run_trigger(run_trigger() + 1)
   })
 
   observeEvent(input$refresh_btn, {
-    refresh_count(refresh_count() + 1)
     has_run(TRUE)
+    run_trigger(run_trigger() + 1)
   })
 
   # Show message when switching to kNN without target file
@@ -222,8 +224,8 @@ server <- function(input, output, session) {
         " Click 'Run' to generate results.")
   })
 
-  # PCA analysis — triggered by Run or Refresh button
-  pca_result <- eventReactive(c(input$run_btn, input$refresh_btn), {
+  # PCA analysis — triggered by run_trigger
+  pca_result <- eventReactive(run_trigger(), {
     req(ref_data())
     req(input$analysis_type == "pca")
     mat <- g25_to_matrix(ref_data())
@@ -235,8 +237,8 @@ server <- function(input, output, session) {
     })
   })
 
-  # kNN analysis — triggered by Run or Refresh button, requires target selection
-  knn_result <- eventReactive(c(input$run_btn, input$refresh_btn), {
+  # kNN analysis — triggered by run_trigger, requires target selection
+  knn_result <- eventReactive(run_trigger(), {
     req(ref_data())
     req(input$analysis_type == "knn")
 
@@ -288,7 +290,7 @@ server <- function(input, output, session) {
 
   # PCA plot
   output$pca_plot <- renderPlotly({
-    refresh_count()  # Force re-render on refresh
+    run_trigger()  # Re-render on each trigger
     req(has_run())
     req(input$analysis_type == "pca")
     req(pca_result())
@@ -305,7 +307,7 @@ server <- function(input, output, session) {
 
   # Variance explained plot — fixed PC ordering
   output$variance_plot <- renderPlotly({
-    refresh_count()  # Force re-render on refresh
+    run_trigger()  # Re-render on each trigger
     req(has_run())
     req(input$analysis_type == "pca")
     req(pca_result())
@@ -347,7 +349,7 @@ server <- function(input, output, session) {
 
   # kNN plot
   output$knn_plot <- renderPlotly({
-    refresh_count()  # Force re-render on refresh
+    run_trigger()  # Re-render on each trigger
     req(has_run())
     req(input$analysis_type == "knn")
     req(knn_result())
@@ -362,7 +364,7 @@ server <- function(input, output, session) {
 
   # kNN table
   output$knn_table <- renderTable({
-    refresh_count()  # Force re-render on refresh
+    run_trigger()  # Re-render on each trigger
     req(has_run())
     req(input$analysis_type == "knn")
     req(knn_result())
