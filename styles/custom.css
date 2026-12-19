@@ -263,11 +263,56 @@ div[class*="shinylive"] {
 
 /* === Issue 1b: Fix TOC positioning on docs pages (non-app) === */
 /* Ensure the right-margin TOC stays in its proper place */
+/* === Issue 1b: TOC slides out from right margin on docs pages === */
+/* Hidden by default, slides in on hover over right edge */
 body:not(.page-layout-full) #quarto-margin-sidebar {
-  position: sticky !important;
+  position: fixed !important;
   top: 80px !important;
+  right: -280px !important;
+  width: 280px !important;
   max-height: calc(100vh - 100px) !important;
   overflow-y: auto !important;
+  transition: right 0.3s ease !important;
+  z-index: 1020 !important;
+  background: var(--bg-alt, #1f2335) !important;
+  border-left: 1px solid var(--accent5, #414868) !important;
+  padding: 1rem !important;
+  box-shadow: -4px 0 12px rgba(0,0,0,0.3) !important;
+}
+
+/* Slide in when hovering over the right edge or the sidebar itself */
+body:not(.page-layout-full) #quarto-margin-sidebar:hover,
+body:not(.page-layout-full) .quarto-margin-sidebar-trigger:hover + #quarto-margin-sidebar {
+  right: 0 !important;
+}
+
+/* Invisible trigger zone on the right edge */
+body:not(.page-layout-full)::after {
+  content: '';
+  position: fixed;
+  top: 80px;
+  right: 0;
+  width: 20px;
+  height: calc(100vh - 100px);
+  z-index: 1019;
+  pointer-events: auto;
+}
+
+/* Show a subtle indicator that TOC is available */
+body:not(.page-layout-full) #quarto-margin-sidebar::before {
+  content: '☰ TOC';
+  position: absolute;
+  left: -50px;
+  top: 20px;
+  writing-mode: vertical-rl;
+  font-size: 0.75rem;
+  color: var(--accent6, #7aa2f7);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+body:not(.page-layout-full) #quarto-margin-sidebar:hover::before {
+  opacity: 0;
 }
 
 body:not(.page-layout-full) #TOC {

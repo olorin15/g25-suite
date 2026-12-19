@@ -4,6 +4,28 @@ library(shiny)
 library(bslib)
 library(plotly)
 
+# CSS injected INSIDE the shinylive iframe to fix plotly tooltips
+tooltip_css <- tags$style(HTML("
+  .js-plotly-plot .plotly .hoverlayer .hovertext rect,
+  .plotly .hoverlayer .hovertext rect,
+  .hoverlayer .hovertext rect {
+    fill: #1f1f28 !important;
+    stroke: #7e9cd8 !important;
+    stroke-width: 1px !important;
+  }
+  .js-plotly-plot .plotly .hoverlayer .hovertext text,
+  .plotly .hoverlayer .hovertext text,
+  .hoverlayer .hovertext text {
+    fill: #dcd7ba !important;
+  }
+  .js-plotly-plot .plotly .hoverlayer .hovertext path,
+  .plotly .hoverlayer .hovertext path,
+  .hoverlayer .hovertext path {
+    fill: #1f1f28 !important;
+    stroke: #7e9cd8 !important;
+  }
+"))
+
 ui <- page_fillable(
   theme = bs_theme(
     version = 5,
@@ -19,6 +41,8 @@ ui <- page_fillable(
     code_font = font_collection("SF Mono", "Fira Code", "JetBrains Mono", "Menlo", "Consolas", "monospace")
   ),
 
+  tooltip_css,
+
   layout_sidebar(
     sidebar = sidebar(
       title = "Settings",
@@ -30,7 +54,7 @@ ui <- page_fillable(
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload reference G25 file"),
       fileInput("target_file",
-                "Target Samples (optional)",
+                "Target Samples (required for kNN)",
                 accept = c(".csv", ".txt", ".tsv"),
                 placeholder = "Upload your G25 file"),
 
@@ -50,7 +74,7 @@ ui <- page_fillable(
 
       conditionalPanel(
         condition = "input.analysis_type == 'knn'",
-        selectInput("knn_target", "Target Sample", choices = NULL),
+        selectInput("knn_target", "Target Sample (required)", choices = NULL),
         sliderInput("knn_k", "Number of neighbors", min = 5, max = 50, value = 15)
       ),
 
@@ -73,18 +97,11 @@ ui <- page_fillable(
     div(
       class = "p-3",
       uiOutput("status"),
+      uiOutput("placeholder"),
 
-      # Placeholder shown before Run is clicked
+      # PCA outputs — always in DOM, render functions control visibility via req()
       conditionalPanel(
-        condition = "output.show_placeholder == true",
-        div(class = "alert alert-secondary",
-            icon("play-circle"),
-            " Click 'Run Analysis' to generate results.")
-      ),
-
-      # PCA outputs — always in DOM, shown/hidden via conditionalPanel
-      conditionalPanel(
-        condition = "input.analysis_type == 'pca' && output.show_results == true",
+        condition = "input.analysis_type == 'pca'",
         h4("Principal Component Analysis"),
         plotlyOutput("pca_plot", height = "600px"),
         hr(),
@@ -94,7 +111,7 @@ ui <- page_fillable(
 
       # kNN outputs — always in DOM
       conditionalPanel(
-        condition = "input.analysis_type == 'knn' && output.show_results == true",
+        condition = "input.analysis_type == 'knn'",
         h4("k-Nearest Neighbors"),
         plotlyOutput("knn_plot", height = "500px"),
         hr(),
@@ -156,11 +173,14 @@ server <- function(input, output, session) {
     }
   })
 
-  # Update kNN target choices when data changes
+  # Populate kNN target dropdown when target data is loaded
   observe({
-    req(target_data())
-    choices <- target_data()$sample
-    updateSelectInput(session, "knn_target", choices = choices)
+    if (!is.null(target_data())) {
+      choices <- target_data()$sample
+      updateSelectInput(session, "knn_target", choices = choices)
+    } else {
+      updateSelectInput(session, "knn_target", choices = NULL)
+    }
   })
 
   # Track whether analysis has been run
@@ -169,16 +189,14 @@ server <- function(input, output, session) {
     has_run(TRUE)
   })
 
-  # Control visibility of placeholder vs results
-  output$show_placeholder <- reactive({
-    !is.null(ref_data()) && !has_run()
+  # Placeholder message — shown when data loaded but Run not clicked
+  output$placeholder <- renderUI({
+    if (is.null(ref_data())) return(NULL)
+    if (has_run()) return(NULL)
+    div(class = "alert alert-secondary",
+        icon("play-circle"),
+        " Click 'Run Analysis' to generate results.")
   })
-  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
-
-  output$show_results <- reactive({
-    has_run()
-  })
-  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
 
   # PCA analysis — triggered by Run button
   pca_result <- eventReactive(input$run_btn, {
@@ -193,11 +211,20 @@ server <- function(input, output, session) {
     })
   })
 
-  # kNN analysis — triggered by Run button
+  # kNN analysis — triggered by Run button, requires target selection
   knn_result <- eventReactive(input$run_btn, {
     req(ref_data())
-    req(target_data())
     req(input$analysis_type == "knn")
+
+    # Validate: target file and target sample are required for kNN
+    if (is.null(target_data())) {
+      showNotification("kNN requires a target samples file. Please upload one.", type = "error")
+      return(NULL)
+    }
+    if (is.null(input$knn_target) || input$knn_target == "") {
+      showNotification("Please select a target sample for kNN analysis.", type = "error")
+      return(NULL)
+    }
 
     ref_mat <- g25_to_matrix(ref_data())
     target_mat <- g25_to_matrix(target_data())
@@ -238,6 +265,7 @@ server <- function(input, output, session) {
   # PCA plot
   output$pca_plot <- renderPlotly({
     req(has_run())
+    req(input$analysis_type == "pca")
     req(pca_result())
     req(ref_data())
     g25_plot_pca(
@@ -253,6 +281,7 @@ server <- function(input, output, session) {
   # Variance explained plot — fixed PC ordering
   output$variance_plot <- renderPlotly({
     req(has_run())
+    req(input$analysis_type == "pca")
     req(pca_result())
     th <- g25_get_theme(input$theme)
 
@@ -293,6 +322,7 @@ server <- function(input, output, session) {
   # kNN plot
   output$knn_plot <- renderPlotly({
     req(has_run())
+    req(input$analysis_type == "knn")
     req(knn_result())
     req(input$knn_target)
     g25_plot_knn(
@@ -306,6 +336,7 @@ server <- function(input, output, session) {
   # kNN table
   output$knn_table <- renderTable({
     req(has_run())
+    req(input$analysis_type == "knn")
     req(knn_result())
     req(input$knn_target)
 

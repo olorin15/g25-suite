@@ -771,6 +771,28 @@ library(bslib)
 library(plotly)
 library(cluster)
 
+# CSS injected INSIDE the shinylive iframe to fix plotly tooltips
+tooltip_css <- tags$style(HTML("
+  .js-plotly-plot .plotly .hoverlayer .hovertext rect,
+  .plotly .hoverlayer .hovertext rect,
+  .hoverlayer .hovertext rect {
+    fill: #1f1f28 !important;
+    stroke: #7e9cd8 !important;
+    stroke-width: 1px !important;
+  }
+  .js-plotly-plot .plotly .hoverlayer .hovertext text,
+  .plotly .hoverlayer .hovertext text,
+  .hoverlayer .hovertext text {
+    fill: #dcd7ba !important;
+  }
+  .js-plotly-plot .plotly .hoverlayer .hovertext path,
+  .plotly .hoverlayer .hovertext path,
+  .hoverlayer .hovertext path {
+    fill: #1f1f28 !important;
+    stroke: #7e9cd8 !important;
+  }
+"))
+
 ui <- page_fillable(
   theme = bs_theme(
     version = 5,
@@ -783,6 +805,8 @@ ui <- page_fillable(
     warning = "#e6c384",
     danger = "#e46876"
   ),
+
+  tooltip_css,
 
   layout_sidebar(
     sidebar = sidebar(
@@ -838,25 +862,16 @@ ui <- page_fillable(
     div(
       class = "p-3",
       uiOutput("status"),
+      uiOutput("placeholder"),
+
+      h4("Hierarchical Clustering Dendrogram"),
+      plotlyOutput("dendro_plot", height = "600px"),
 
       conditionalPanel(
-        condition = "output.show_placeholder == true",
-        div(class = "alert alert-secondary",
-            icon("play-circle"),
-            " Click 'Run Clustering' to generate the dendrogram.")
-      ),
-
-      conditionalPanel(
-        condition = "output.show_results == true",
-        h4("Hierarchical Clustering Dendrogram"),
-        plotlyOutput("dendro_plot", height = "600px"),
-
-        conditionalPanel(
-          condition = "input.n_clusters > 0",
-          hr(),
-          h4("Cluster Assignments"),
-          tableOutput("cluster_table")
-        )
+        condition = "input.n_clusters > 0",
+        hr(),
+        h4("Cluster Assignments"),
+        tableOutput("cluster_table")
       )
     )
   )
@@ -896,15 +911,13 @@ server <- function(input, output, session) {
     has_run(TRUE)
   })
 
-  output$show_placeholder <- reactive({
-    !is.null(dataset()) && !has_run()
+  output$placeholder <- renderUI({
+    if (is.null(dataset())) return(NULL)
+    if (has_run()) return(NULL)
+    div(class = "alert alert-secondary",
+        icon("play-circle"),
+        " Click 'Run Clustering' to generate the dendrogram.")
   })
-  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
-
-  output$show_results <- reactive({
-    has_run()
-  })
-  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
 
   hc_result <- eventReactive(input$run_btn, {
     req(dataset())

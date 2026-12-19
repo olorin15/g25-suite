@@ -5,6 +5,28 @@ library(bslib)
 library(plotly)
 library(xgboost)
 
+# CSS injected INSIDE the shinylive iframe to fix plotly tooltips
+tooltip_css <- tags$style(HTML("
+  .js-plotly-plot .plotly .hoverlayer .hovertext rect,
+  .plotly .hoverlayer .hovertext rect,
+  .hoverlayer .hovertext rect {
+    fill: #1f1f28 !important;
+    stroke: #7e9cd8 !important;
+    stroke-width: 1px !important;
+  }
+  .js-plotly-plot .plotly .hoverlayer .hovertext text,
+  .plotly .hoverlayer .hovertext text,
+  .hoverlayer .hovertext text {
+    fill: #dcd7ba !important;
+  }
+  .js-plotly-plot .plotly .hoverlayer .hovertext path,
+  .plotly .hoverlayer .hovertext path,
+  .hoverlayer .hovertext path {
+    fill: #1f1f28 !important;
+    stroke: #7e9cd8 !important;
+  }
+"))
+
 ui <- page_fillable(
   theme = bs_theme(
     version = 5,
@@ -17,6 +39,8 @@ ui <- page_fillable(
     warning = "#e6c384",
     danger = "#e46876"
   ),
+
+  tooltip_css,
 
   layout_sidebar(
     sidebar = sidebar(
@@ -71,25 +95,16 @@ ui <- page_fillable(
     div(
       class = "p-3",
       uiOutput("status"),
+      uiOutput("placeholder"),
 
-      conditionalPanel(
-        condition = "output.show_placeholder == true",
-        div(class = "alert alert-secondary",
-            icon("play-circle"),
-            " Upload data and click 'Train & Predict' to begin.")
-      ),
-
-      conditionalPanel(
-        condition = "output.show_results == true",
-        h4("Prediction Results"),
-        selectInput("selected_sample", "Select Sample to Visualize",
-                    choices = NULL),
-        plotlyOutput("prediction_plot", height = "500px"),
-        hr(),
-        h4("All Predictions"),
-        downloadButton("download_csv", "Download CSV"),
-        tableOutput("prediction_table")
-      )
+      h4("Prediction Results"),
+      selectInput("selected_sample", "Select Sample to Visualize",
+                  choices = NULL),
+      plotlyOutput("prediction_plot", height = "500px"),
+      hr(),
+      h4("All Predictions"),
+      downloadButton("download_csv", "Download CSV"),
+      tableOutput("prediction_table")
     )
   )
 )
@@ -166,15 +181,13 @@ server <- function(input, output, session) {
     has_run(TRUE)
   })
 
-  output$show_placeholder <- reactive({
-    (!is.null(train_data()) && !is.null(target_data())) && !has_run()
+  output$placeholder <- renderUI({
+    if (is.null(train_data()) || is.null(target_data())) return(NULL)
+    if (has_run()) return(NULL)
+    div(class = "alert alert-secondary",
+        icon("play-circle"),
+        " Click 'Train & Predict' to begin.")
   })
-  outputOptions(output, "show_placeholder", suspendWhenHidden = FALSE)
-
-  output$show_results <- reactive({
-    has_run() && !is.null(model_result())
-  })
-  outputOptions(output, "show_results", suspendWhenHidden = FALSE)
 
   model_result <- eventReactive(input$train_btn, {
     req(train_data())
