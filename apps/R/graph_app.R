@@ -127,8 +127,8 @@ ui <- page_fillable(
       h4("kNN Network Graph"),
       plotlyOutput("network_plot", height = "1200px"),
       hr(),
-      h4("Edge List (Top 20 by distance)"),
-      tableOutput("edge_table")
+      h4("Top 10 Nodes by Centrality Score"),
+      tableOutput("centrality_table")
     )
   )
 )
@@ -251,7 +251,30 @@ server <- function(input, output, session) {
 
       nodes <- data.frame(id = rownames(mat), stringsAsFactors = FALSE)
 
-      list(edges = edges, nodes = nodes)
+      # Compute centrality scores
+      centrality <- NULL
+      if (nrow(edges) > 0) {
+        g <- igraph::graph_from_data_frame(edges, directed = FALSE, vertices = nodes)
+        deg <- igraph::degree(g, normalized = TRUE)
+        bet <- igraph::betweenness(g, normalized = TRUE)
+        centrality <- data.frame(
+          sample = igraph::V(g)$name,
+          degree = as.numeric(deg),
+          betweenness = as.numeric(bet),
+          stringsAsFactors = FALSE
+        )
+        # Combined score: average of normalized degree and betweenness
+        centrality$score <- (centrality$degree + centrality$betweenness) / 2
+        centrality <- centrality[order(-centrality$score), ]
+        # Mark targets
+        if (!is.null(target_names)) {
+          centrality$type <- ifelse(centrality$sample %in% target_names, "TARGET", "Reference")
+        } else {
+          centrality$type <- "Reference"
+        }
+      }
+
+      list(edges = edges, nodes = nodes, centrality = centrality)
     }, error = function(e) {
       showNotification(paste("Graph error:", e$message), type = "error")
       NULL
@@ -287,20 +310,22 @@ server <- function(input, output, session) {
     )
   })
 
-  output$edge_table <- renderTable({
+  output$centrality_table <- renderTable({
     run_trigger()
     validate(
       need(has_run(), "Click 'Build Network' to generate results."),
-      need(!is.null(dataset()), "Please upload a G25 dataset.")
+      need(!is.null(dataset()), "Please upload a reference dataset.")
     )
     gd <- graph_data_val()
     validate(need(!is.null(gd), "Network has not been built yet."))
+    validate(need(!is.null(gd$centrality), "No edges in network — try increasing Max edge distance."))
 
-    edges <- gd$edges
-    edges <- edges[order(edges$distance), ]
-    edges$distance <- round(edges$distance, 4)
-    colnames(edges) <- c("From", "To", "Distance")
-    head(edges, 20)
+    df <- head(gd$centrality, 10)
+    df$degree <- round(df$degree, 3)
+    df$betweenness <- round(df$betweenness, 3)
+    df$score <- round(df$score, 3)
+    colnames(df) <- c("Sample", "Degree", "Betweenness", "Score", "Type")
+    df
   }, striped = TRUE, hover = TRUE, bordered = TRUE)
 }
 
