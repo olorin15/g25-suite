@@ -131,7 +131,7 @@ MIT License — feel free to use, modify, and distribute.
 
 ## 📬 Contact
 
-- Blog: [olorin15.substack.com](https://olorin15.substack.com/s/genetic-genealogy)
+- Blog: [timpiatenko.substack.com](https://timpiatenko.substack.com/s/genetic-genealogy)
 - GitHub: [@olorin15](https://github.com/olorin15)
 
 ---

@@ -179,5 +179,5 @@ G25 Suite is built with:
 - **[bslib](https://rstudio.github.io/bslib/)** — Modern Bootstrap 5 UI components
 
 ::: {.footer}
-Built with ❤️ for the genetic genealogy community · [GitHub](https://github.com/olorin15/g25-suite) · [Blog](https://olorin15.substack.com/s/genetic-genealogy)
+Built with ❤️ for the genetic genealogy community · [GitHub](https://github.com/olorin15/g25-suite) · [Blog](https://timpiatenko.substack.com/s/genetic-genealogy)
 :::
