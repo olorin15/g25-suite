@@ -381,8 +381,7 @@ server <- function(input, output, session) {
       x = pc_labels,
       y = var_exp,
       type = "bar",
-      marker = list(color = th$colors[5]),
-      hovertemplate = paste0("<b>%{x}</b><br>Variance: %{y:.2f}%<extra></extra>")
+      marker = list(color = th$colors[5])
     ) %>%
       layout(
         xaxis = list(

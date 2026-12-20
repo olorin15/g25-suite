@@ -314,9 +314,6 @@ g25_plot_pca <- function(pca_result, df, target_coords = NULL, target_df = NULL,
       x = ~x, y = ~y,
       name = groups[i],
       text = ~sample,
-      hovertemplate = paste0("<b>%{text}</b><br>",
-                             "PC", pc_x, ": %{x:.4f}<br>",
-                             "PC", pc_y, ": %{y:.4f}<extra></extra>"),
       marker = list(
         color = colors[i],
         size = 8,
@@ -339,9 +336,6 @@ g25_plot_pca <- function(pca_result, df, target_coords = NULL, target_df = NULL,
       x = ~x, y = ~y,
       name = "Target",
       text = ~sample,
-      hovertemplate = paste0("<b>%{text}</b> (TARGET)<br>",
-                             "PC", pc_x, ": %{x:.4f}<br>",
-                             "PC", pc_y, ": %{y:.4f}<extra></extra>"),
       marker = list(
         color = th$colors[2],
         size = 14,
@@ -455,7 +449,6 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
     text = ~sprintf("%.4f", distance),
     textposition = "outside",
     textfont = list(color = th$fg),
-    hovertemplate = paste0("<b>%{y}</b><br>Distance: %{x:.4f}<extra></extra>")
   ) %>%
     plotly::layout(
       title = list(text = sprintf("Nearest Neighbors of %s", target_sample),
@@ -610,7 +603,6 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       p <- p %>% plotly::add_markers(
         x = leaf_polar$x[ref_idx], y = leaf_polar$y[ref_idx],
         text = labels$label[ref_idx],
-        hovertemplate = "<b>%{text}</b><extra></extra>",
         marker = list(
           color = label_colors[ref_idx],
           size = 6,
@@ -627,7 +619,6 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       p <- p %>% plotly::add_markers(
         x = leaf_polar$x[tgt_idx], y = leaf_polar$y[tgt_idx],
         text = labels$label[tgt_idx],
-        hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
         marker = list(
           color = label_colors[tgt_idx],
           size = 14,
@@ -705,7 +696,6 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       p <- p %>% plotly::add_markers(
         x = labels$y[ref_idx], y = labels$x[ref_idx],
         text = labels$label[ref_idx],
-        hovertemplate = "<b>%{text}</b><extra></extra>",
         marker = list(
           color = label_colors[ref_idx],
           size = 6,
@@ -721,7 +711,6 @@ g25_plot_dendrogram <- function(hc_result, df, theme_name = "kanagawa", k = 0,
       p <- p %>% plotly::add_markers(
         x = labels$y[tgt_idx], y = labels$x[tgt_idx],
         text = labels$label[tgt_idx],
-        hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
         marker = list(
           color = label_colors[tgt_idx],
           size = 14,
@@ -889,7 +878,6 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
         x = ~x, y = ~y,
         name = grp,
         text = ~id,
-        hovertemplate = "<b>%{text}</b><extra></extra>",
         marker = list(
           color = grp_nodes$color[1],
           size = 10,
@@ -908,7 +896,6 @@ g25_plot_network <- function(edges, nodes, theme_name = "kanagawa",
       x = ~x, y = ~y,
       name = "Target",
       text = ~id,
-      hovertemplate = "<b>%{text}</b> (TARGET)<extra></extra>",
       marker = list(
         color = th$colors[2],
         size = 18,
@@ -979,7 +966,6 @@ g25_plot_predictions <- function(predictions, sample_name,
     text = ~sprintf("%.1f%%", probability * 100),
     textposition = "outside",
     textfont = list(color = th$fg),
-    hovertemplate = paste0("<b>%{y}</b><br>Probability: %{x:.1%}<extra></extra>")
   ) %>%
     plotly::layout(
       title = list(text = sprintf("Ancestry Prediction: %s", sample_name),
