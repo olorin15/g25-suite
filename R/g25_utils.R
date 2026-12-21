@@ -436,17 +436,19 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
   
   colors <- g25_get_colors(theme_name, nrow(plot_data))
   
+  # Pre-compute vectors — webR plotly may not evaluate function calls
+  # inside formulas (e.g., ~sprintf(...), ~reorder(...))
   plotly::plot_ly(
     data = plot_data,
-    x = ~distance,
-    y = ~reorder(neighbor, distance),
+    x = plot_data$distance,
+    y = reorder(plot_data$neighbor, plot_data$distance),
     type = "bar",
     orientation = "h",
     marker = list(
       color = colors,
       line = list(color = th$bg, width = 1)
     ),
-    text = ~sprintf("%.4f", distance),
+    text = sprintf("%.4f", plot_data$distance),
     textposition = "outside",
     textfont = list(color = th$fg)
   ) %>%
@@ -953,17 +955,19 @@ g25_plot_predictions <- function(predictions, sample_name,
   
   colors <- g25_get_colors(theme_name, nrow(plot_data))
   
+  # Pre-compute vectors — webR plotly may not evaluate function calls
+  # inside formulas (e.g., ~sprintf(...), ~reorder(...))
   plotly::plot_ly(
     data = plot_data,
-    x = ~probability,
-    y = ~reorder(class, probability),
+    x = plot_data$probability,
+    y = reorder(plot_data$class, plot_data$probability),
     type = "bar",
     orientation = "h",
     marker = list(
       color = colors,
       line = list(color = th$bg, width = 1)
     ),
-    text = ~sprintf("%.1f%%", probability * 100),
+    text = sprintf("%.1f%%", plot_data$probability * 100),
     textposition = "outside",
     textfont = list(color = th$fg)
   ) %>%
