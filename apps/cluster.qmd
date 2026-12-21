@@ -471,7 +471,7 @@ g25_plot_knn <- function(knn_result, target_sample, theme_name = "kanagawa", top
     ),
     text = ~sprintf("%.4f", distance),
     textposition = "outside",
-    textfont = list(color = th$fg),
+    textfont = list(color = th$fg)
   ) %>%
     plotly::layout(
       title = list(text = sprintf("Nearest Neighbors of %s", target_sample),
@@ -988,7 +988,7 @@ g25_plot_predictions <- function(predictions, sample_name,
     ),
     text = ~sprintf("%.1f%%", probability * 100),
     textposition = "outside",
-    textfont = list(color = th$fg),
+    textfont = list(color = th$fg)
   ) %>%
     plotly::layout(
       title = list(text = sprintf("Ancestry Prediction: %s", sample_name),
